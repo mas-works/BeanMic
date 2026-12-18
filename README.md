@@ -1,13 +1,19 @@
-# BeanMic（豆麦）
+# BeanMic（豆麦）— 安克 AI 录音豆（soundcore Work D3200）Mac 实时语音输入工具
 
 [![macOS CI](https://github.com/mas-works/BeanMic/actions/workflows/ci.yml/badge.svg)](https://github.com/mas-works/BeanMic/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English Documentation](README_EN.md)
 
-**BeanMic** 是一个轻量级的 macOS 菜单栏工具，用来把支持 BLE 实时音频协议的 **D3200 蓝牙录音豆（含国内版 04.92 / 05.00 固件）** 变成 macOS 上的通用实时麦克风，同时保留离机会议录音与高速导出能力。
+让**国内飞书版安克 AI 录音豆（Anker soundcore Work / D3200，支持 04.92 / 05.00 原厂固件，免刷机）**在 Mac 上实现**“一豆两用”**：
+1. **日常口喷式语音输入（搭配 Typeless / 豆包输入法等）**：直接作为 Mac 实时无线麦克风使用，保留你原有的快捷键（如 Typeless 左 Option），随按随说、实时转写上屏，说完自动清理临时录音文件；
+2. **保留会议录音与飞书妙记能力**：开会照常按实体键离机录音，回到 Mac 支持 **Wi-Fi 热点快传 / 蓝牙导出**无损 Ogg Opus 音频，并支持一键上传生成飞书妙记。
 
-> **免责声明**：本项目为独立的开源社区工具，与 Anker、soundcore、Typeless、飞书 / Lark 及其他任何硬件或软件厂商均无官方关联。使用前请遵守设备与平台的相关条款。
+### 为什么做 BeanMic？
+
+国际版 soundcore Work 已原生支持与 Typeless 联动听写，但**国内飞书版安克 AI 录音豆**默认只面向会议录音与飞书妙记，无法直接在 macOS 上作为 Typeless 的实时麦克风，且升级到 `05.00` 固件后新增了应用绑定鉴权门禁。BeanMic 在**不刷写固件**的前提下，用原生 macOS 菜单栏工具把国内版录音豆变成了高频日常口喷输入利器，同时不影响有线耳机、扬声器与原有的会议录音习惯。
+
+> **免责声明**：本项目为个人非商业开源工具，文中提及的「安克 / Anker」「soundcore Work」「Typeless」「飞书 / Lark」「豆包输入法」仅用于说明所兼容的软硬件对象。本项目与上述任何厂商均无官方关联或背书，请仅用于本人自有设备。
 
 ---
 

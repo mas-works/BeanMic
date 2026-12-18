@@ -1,13 +1,15 @@
-# BeanMic
+# BeanMic — Real-Time Mac Microphone Bridge for Anker soundcore Work (D3200)
 
 [![macOS CI](https://github.com/mas-works/BeanMic/actions/workflows/ci.yml/badge.svg)](https://github.com/mas-works/BeanMic/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [中文文档](README.md)
 
-**BeanMic** is a lightweight macOS menu bar utility that turns a **D3200 BLE AI voice recorder** (including China-edition `04.92` / `05.00` stock firmware, without flashing) into a real-time macOS microphone for any voice input app, while preserving offline meeting recording and fast local export.
+Turn your **Anker AI Voice Recorder / soundcore Work (D3200, including China Feishu-edition stock `04.92` / `05.00` firmware, no flashing)** into a dual-purpose macOS companion:
+1. **Real-Time Voice Dictation with Typeless & Any Mac Dictation App**: Use the recorder as a live wireless microphone for rapid hands-free voice typing (Typeless, Doubao IME, Superwhisper, etc.) with your existing hotkeys and automatic temp-clip cleanup;
+2. **Keep Full Offline Meeting Recording & Fast Export**: Continue recording offline meetings with the physical button, then pull lossless Ogg Opus files to your Mac over **Wi-Fi SoftAP fast transfer** or BLE, with optional one-click Feishu Minutes upload via `lark-cli`.
 
-> **Disclaimer**: BeanMic is an independent open-source community project and is not affiliated with, endorsed by, or officially connected to Anker, soundcore, Typeless, Feishu/Lark, or any hardware/software vendor.
+> **Disclaimer**: BeanMic is a personal, non-commercial open-source utility. Product names such as Anker, soundcore Work, Typeless, Feishu/Lark, and Doubao IME are referenced solely to describe hardware and software compatibility. This project is not affiliated with or endorsed by any vendor.
 
 ---
 
