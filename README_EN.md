@@ -34,50 +34,48 @@ Turn your **Anker AI Voice Recorder / soundcore Work (D3200, including China Fei
 
 | Component | Status | Notes |
 |---|---|---|
-| macOS | macOS 15.0+ (Apple Silicon & Intel) | Matches Homebrew `libopus`; macOS 14.2+ supported via `BEANMIC_MACOS_MIN=14.2` |
+| macOS | macOS 15.0+ (Apple Silicon & Intel) | Prebuilt Apple Silicon zip in Releases; Intel or macOS 14.2+ supported via source build (`BEANMIC_MACOS_MIN=14.2`) |
 | Firmware `04.92` | ✅ Hardware Verified | Works without local binding |
-| Firmware `05.00` | ✅ Hardware Verified | Local binding, live mic, hot-standby, Wi-Fi export, live battery |
+| Firmware `05.00` | ✅ Hardware Verified | Requires unbinding mobile app & local case-button binding; full feature support |
 | Other D3200 Firmware | 🧪 Experimental | Enable **"Allow unverified firmware (Experimental)"** in Settings |
 
 ---
 
-## Quick Start
+## Installation
 
-### Prerequisites
+### Option 1: Download Prebuilt App (Recommended — No Xcode or Homebrew Needed)
 
-- macOS 14.2+
-- Xcode Command Line Tools (`xcode-select --install`)
-- Homebrew `opus`:
-  ```bash
-  brew install opus
-  ```
+1. **Install the Virtual Audio Driver (One-Time)**:
+   Download and run the upstream universal installer (GPL-3.0, Apple Silicon + Intel):
+   👉 [RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)
+2. **Download BeanMic**:
+   Grab `BeanMic-vX.Y.Z-macos-arm64.zip` from [Releases](https://github.com/mas-works/BeanMic/releases), unzip, and drag **`BeanMic.app`** into `/Applications`.
+3. **Allow Unsigned Open-Source App**:
+   ```bash
+   xattr -cr /Applications/BeanMic.app
+   ```
+   Launch **BeanMic** and grant Bluetooth permission.
 
-### 1. Build & Install the Virtual Audio Driver (One-Time Setup)
+### Option 2: Build from Source (Developers / Intel Mac / macOS 14.2+)
 
-The virtual driver `RecordingBeanAudio2ch.driver` is an independent GPL-3.0 component from [maple-space/open-recording-bean](https://github.com/maple-space/open-recording-bean):
-
-```bash
-./scripts/prepare-driver.sh
-```
-
-This fetches the pinned commit, verifies all files against `scripts/driver.sha256`, and builds a self-contained installer folder under `build/driver-*/` (including full GPL-3.0 license and corresponding source). Run its `install.command` to install the driver.
-
-### 2. (Recommended) Create a Stable Local Signing Certificate
-
-So future rebuilds preserve macOS Bluetooth and Local Network privacy grants:
+Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus` (`brew install opus`):
 
 ```bash
-./scripts/setup-local-signing.sh
+./scripts/prepare-driver.sh          # Optional: build verified driver installer locally
+./scripts/setup-local-signing.sh     # Recommended: stable local cert so rebuilds keep macOS TCC grants
+./scripts/verify.sh                  # Run all 203 offline tests + static audit + build
+./scripts/build.sh install           # Install to /Applications/BeanMic.app
 ```
 
-### 3. Verify, Build & Install
+---
 
-```bash
-./scripts/verify.sh
-./scripts/build.sh install
-```
+## Setup Guide for Feishu-Edition D3200 (`05.00` Firmware)
 
-Launch **BeanMic** from `/Applications/BeanMic.app`.
+1. **Unbind from the Mobile Feishu App** *(firmware `05.00` has a single binding slot and wipes existing clips when switching accounts — sync important meetings first; skip if on `04.92`)*.
+2. **Bind to Your Mac**: Place the recorder coin **inside its charging case** (contacts seated), click **BeanMic → Find & Connect → Bind to This Mac**, then press the physical button on the charging case once within 60 seconds. Subsequent reconnects authenticate automatically.
+3. **Select Virtual Mic Once**: While BeanMic is armed, select **`Recording Bean Audio 2ch`** inside **Typeless** (or your preferred dictation app) and close Settings. Leave macOS System Settings default input/output untouched.
+4. **Dictate & Auto-Switch**: Use your normal dictation hotkey. When you disconnect Bluetooth, pause standby, or quit BeanMic, the virtual mic hides automatically and Typeless falls back to your built-in or wired headset mic.
+5. **Offline Meetings & Unbinding**: Record meetings offline with the physical button, then export via **Meeting Recordings** (Wi-Fi SoftAP fast transfer or BLE; grant macOS Local Network permission on first Wi-Fi transfer). Whenever you want to return the device to the mobile Feishu app, use **Settings & More → Unbind**.
 
 ---
 
