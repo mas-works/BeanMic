@@ -1,0 +1,13 @@
+7437b062a4426db36975aa714e7c734e859eb896111dc80f994631c8f4d221af  ./third_party/recording-bean-audio/Info.plist
+d5134ba41d942612bdf5ab79b32b3ddc2458f55e16437390bd81be8f2e0811e0  ./third_party/recording-bean-audio/LICENSE
+52b39972e28522c06b9cedebf8eb00a6ae738554063de6df5b854f7812c92bf8  ./third_party/recording-bean-audio/NOTICE.md
+52bd068934bf34500239f71a479ad305ea14434927427d6759837f5fddc23fce  ./third_party/recording-bean-audio/README.md
+d4660d709349791784ef1c156185819e7acee98cd8c3f405f877171267c5636c  ./third_party/recording-bean-audio/RecordingBeanAudio.c
+44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066  ./third_party/recording-bean-audio/VERSION
+3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  ./tools/recording-bean-audio/LICENSE
+2754741569a33a0c8d4820e3c1721c439d2c6b018502cbaaa0b6907e3f17ff04  ./tools/recording-bean-audio/README.md
+392da6f6766cd800629a636a750cb594755c5f3ae97a71affc043f22a32d26e6  ./tools/recording-bean-audio/build.py
+f48834a3f4d0b565328053bdec12387db88514a131b27b60d64408e206616f6d  ./tools/recording-bean-audio/check-device.c
+f360114d9b27ec16c746c0d590dc19dc95d14b0dbed9d6aa42b996b62b44d9f8  ./tools/recording-bean-audio/install.command.in
+69b3434753aabb3a8240610a5e471596462ac7f1b04672bfce0297d9eac140b5  ./tools/recording-bean-audio/probe.c
+4850b7ec5f831866975bf09983d169f48613f423d95fd15e3d26280fe73111d9  ./tools/recording-bean-audio/test_install_flow.py

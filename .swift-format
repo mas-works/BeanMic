@@ -1,0 +1,7 @@
+{
+  "version" : 1,
+  "lineLength" : 112,
+  "indentation" : { "spaces" : 4 },
+  "indentSwitchCaseLabels" : false,
+  "maximumBlankLines" : 1
+}

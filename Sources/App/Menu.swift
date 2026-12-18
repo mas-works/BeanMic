@@ -1,0 +1,1817 @@
+import AppKit
+import CoreAudio
+import ServiceManagement
+
+// 可选实机检查只输出阶段、回执类型、累计时长与峰值，不采集文字、原音或设备标识。
+enum FieldCheck {
+    static let active = CommandLine.arguments.contains("--field-check")
+    static func report(_ text: @autoclosure () -> String) {
+        guard active else { return }
+        print(String(format: "%.3f", uptime()), text())
+        fflush(stdout)
+    }
+}
+
+final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private static let keepLiveMaxContinuousDuration: TimeInterval = 5400  // 单次热流 90 分钟安全上限
+
+    private var icon: NSStatusItem!
+    private var link: Recorder?
+    private var output: BeanOutput?
+    private let prefsStore = PrefsStore()
+    private var prefs = AppPrefs()
+
+    // 测试时只允许指定进程的本地空白框。
+    private let isSmoke = CommandLine.arguments.contains("--smoke")
+    private let catalogOnly = FieldCheck.active && CommandLine.arguments.contains("--catalog-only")
+    private let guided = CommandLine.arguments.contains("--guided-test")
+    private var pad: NSRunningApplication?
+    private var askedToConnect = false
+    private var didInitialReady = false
+    private var lastReading: AudioInventory.Audience?
+
+    private var gate = TriggerGate()
+    private var job: Dictation?
+    private var cleanup = true
+    private var closing = false
+    private var quitting = false
+    private var disArmAfterJob = false
+    private var audible = false
+
+    // 极速零延迟 / 智能热待命：保持一条后台实时流常开，仅在语音输入法开麦时把 PCM 放行给专用声卡。
+    private var keepLive = false
+    private var keepLiveGateOpen = false
+    private var keepLiveReady = false
+    private var keepLiveStartedAt: Instant = 0
+    private var keepLiveLastActive: Instant = 0
+    private var keepLiveStopping = false
+
+    private var keepLiveIdleLabel: String {
+        prefs.keepLiveIdleMinutes > 0 ? "空闲 \(prefs.keepLiveIdleMinutes) 分钟自动休眠" : "需手动关闭"
+    }
+
+    private var uploadingMinutes = false
+    private var exportProgress: String?
+    private var wifiExportActive = false
+    private var wifiRestoreArmed = false
+    private var pendingRestoreArmedAfterReconnect = false
+    private var wifiSessionToken = 0
+    private var wifiManualPrompted = false
+    private var activeWifiEndpoint: WifiEndpoint?
+    private var wifiTransfer: WifiClipTransfer?
+    private var wifiPollTimer: Timer?
+    private var wifiPollDeadline: Instant = 0
+    private var wifiAutoJoinWork: DispatchWorkItem?
+    private var wifiReconnectWork: DispatchWorkItem?
+    private var status = "未连接"
+    private var ticker: Timer?
+    private var tickerInterval: TimeInterval = 0
+    private var routeProbeUntil: Instant = 0
+    private var releasingAt: Instant?
+    private var cleanupIssue: String?
+    private let hint = HintPanel()
+    private var samples = 0, peak = 0
+    private var armed: Bool { output != nil }
+
+    private func allowedFocus() -> Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return false }
+        if guided {
+            return pad != nil && pad?.isTerminated == false && front.processIdentifier == pad?.processIdentifier
+        }
+        guard front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return false }
+        let bundle = front.bundleIdentifier ?? ""
+        let path = front.executableURL?.path
+        if bundle == "com.apple.systempreferences" || bundle == "com.apple.SystemSettings"
+            || bundle == "com.apple.loginwindow"
+        {
+            return false
+        }
+        // 语音输入法本体窗口在前台时通常是其设置/试音页，避免预览误触发。
+        if AudioInventory.isTypeless(bundle: bundle, path: path)
+            || AudioInventory.isDoubaoIme(bundle: bundle, path: path)
+        {
+            return false
+        }
+        return true
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if !isSmoke, let id = Bundle.main.bundleIdentifier,
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1
+        {
+            NSApp.terminate(nil)
+            return
+        }
+        prefs = prefsStore.load()
+        cleanup = prefs.autoCleanup
+        icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        icon.menu = menu
+        refreshBarIcon()
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(
+            self, selector: #selector(sleeping), name: NSWorkspace.willSleepNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(sleeping), name: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil)
+        if isSmoke {
+            menuNeedsUpdate(menu)
+            print("菜单冷启动通过 · \(menu.items.count) 项 · 蓝牙与按键监听均关闭")
+            precondition(link == nil && output == nil && !armed && job == nil)
+            NSApp.terminate(nil)
+        } else if FieldCheck.active {
+            if guided {
+                guard let i = CommandLine.arguments.firstIndex(of: "--guided-test"),
+                    CommandLine.arguments.indices.contains(i + 1),
+                    let pid = Int32(CommandLine.arguments[i + 1]),
+                    let app = NSRunningApplication(processIdentifier: pid),
+                    !app.isTerminated, app.executableURL?.lastPathComponent == "FieldPad"
+                else {
+                    notice("未找到已指定的测试框，请重开测试")
+                    return
+                }
+                pad = app
+                FieldCheck.report("仅允许在本机听写测试框中触发")
+            }
+            if CommandLine.arguments.contains("--scan") {
+                startScan(useSavedDevice: !guided && !catalogOnly)
+            }
+        } else {
+            syncVirtualMicVisibility()
+        }
+    }
+
+    private func syncVirtualMicVisibility() {
+        guard !isSmoke, !catalogOnly else { return }
+        let visible = VirtualMicPolicy.shouldBeVisible(
+            autoHide: prefs.autoHideVirtualMic,
+            armed: armed,
+            probing: routeProbeUntil > 0,
+            exporting: wifiExportActive || link?.isExporting == true || uploadingMinutes,
+            closing: closing,
+            quitting: quitting
+        )
+        _ = AudioInventory.setVirtualMicVisible(visible)
+    }
+
+    private func barVisual() -> (symbol: String, title: String) {
+        if uploadingMinutes { return ("icloud.and.arrow.up", " 上传…") }
+        if wifiExportActive || link?.isExporting == true {
+            if let exportProgress, exportProgress.contains("%") {
+                let short = exportProgress.split(separator: "（").first.map(String.init) ?? "导出…"
+                return ("arrow.down.circle", " " + short)
+            }
+            return ("arrow.down.circle", wifiExportActive ? " Wi-Fi…" : " 导出…")
+        }
+        if keepLiveStopping || (job != nil && !keepLive && gate.state == .finishing) {
+            return ("hourglass", " 清理…")
+        }
+        if audible { return ("waveform", " 收音中") }
+        if keepLive {
+            return keepLiveReady ? ("bolt.fill", "") : ("bolt", " 预热…")
+        }
+        if armed {
+            if job != nil { return ("mic", " 准备…") }
+            return ("mic", "")
+        }
+        if routeProbeUntil > 0 { return ("antenna.radiowaves.left.and.right", " 检测…") }
+        return ("mic.slash", "")
+    }
+
+    private func refreshBarIcon() {
+        let visual = barVisual()
+        icon?.button?.image = NSImage(systemSymbolName: visual.symbol, accessibilityDescription: "BeanMic")
+        icon?.button?.title = visual.title
+        icon?.button?.toolTip = status
+    }
+
+    private func display(_ message: String) {
+        FieldCheck.report(message)
+        status = message
+        refreshBarIcon()
+    }
+
+    private func playReadyCue() {
+        guard prefs.playReadySound else { return }
+        if let sound = NSSound(named: NSSound.Name("Tink")) {
+            sound.volume = 0.35
+            sound.play()
+        }
+    }
+
+    private func headerSummary() -> String {
+        if let cleanupIssue, !cleanupIssue.isEmpty { return cleanupIssue }
+        if uploadingMinutes { return exportProgress ?? "正在上传飞书妙记…" }
+        guard let link else { return status }
+        let batteryPart = link.battery.isEmpty ? "" : " · 电量 \(link.battery)"
+        if link.waitingButton { return "录音豆\(batteryPart) · 等待按键确认" }
+        if link.needsBind { return "录音豆\(batteryPart) · 需绑定本机" }
+        if wifiExportActive || link.isExporting || uploadingMinutes { return exportProgress ?? "正在处理会议录音…" }
+        guard link.ready else { return status }
+        if let id = AudioInventory.target, !AudioInventory.safe(id) {
+            return "声卡设为系统默认，请先恢复原输入输出"
+        }
+        if !AudioInventory.driverInstalled { return "专用虚拟声卡未安装" }
+        if keepLiveStopping { return "录音豆\(batteryPart) · 正在清理极速缓存…" }
+        if keepLive {
+            if keepLiveGateOpen { return "录音豆\(batteryPart) · 极速收音中" }
+            return keepLiveReady ? "录音豆\(batteryPart) · 极速待命（零延迟）" : "录音豆\(batteryPart) · 极速预热中…"
+        }
+        if armed {
+            if audible { return "录音豆\(batteryPart) · 实时收音中" }
+            if job != nil { return gate.state == .finishing ? "录音豆\(batteryPart) · 正在清理…" : "录音豆\(batteryPart) · 正在准备…" }
+            return "录音豆\(batteryPart) · 按需待命"
+        }
+        return "录音豆\(batteryPart) · 已连接"
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        @discardableResult func row(_ text: String, _ action: Selector? = nil) -> NSMenuItem {
+            let item = NSMenuItem(title: text, action: action, keyEquivalent: "")
+            item.target = self
+            menu.addItem(item)
+            return item
+        }
+
+        let driver = AudioInventory.target
+        if let link, link.ready, !wifiExportActive, !uploadingMinutes {
+            link.refreshBatteryIfIdle()
+        }
+        row(headerSummary())
+        menu.addItem(.separator())
+
+        if routeProbeUntil > 0 {
+            row("取消输入通道检查", #selector(cancelProbe))
+        } else if let link {
+            if !link.candidates.isEmpty {
+                for (id, p) in link.candidates.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+                    row("连接 \(p.name ?? "D3200") · \(id.uuidString.suffix(4))", #selector(selectDevice(_:)))
+                        .representedObject = id
+                }
+            } else if link.waitingButton {
+                row("请 60 秒内按一下充电盒按键确认…")
+            } else if link.needsBind {
+                row("绑定到本机 Mac（需按充电盒按键）…", #selector(bindDevice))
+            } else if wifiExportActive || link.isExporting || uploadingMinutes {
+                row(exportProgress ?? "正在导出或上传会议录音…")
+                if wifiExportActive { row("取消 Wi-Fi 快传", #selector(cancelWifiExport)) }
+            } else if link.ready {
+                let driverReady = AudioInventory.driverInstalled
+                let standby = row("语音输入待命", #selector(toggleStandby))
+                standby.state = armed ? .on : .off
+                if !driverReady || keepLiveStopping || closing { standby.action = nil }
+
+                let fastTitle =
+                    keepLive
+                    ? "⚡ 极速热待命（\(keepLiveIdleLabel)）"
+                    : "⚡ 立即预热极速模式（免首句等待）"
+                let fast = row(fastTitle, #selector(toggleKeepLive))
+                fast.state = keepLive ? .on : .off
+                if !driverReady || keepLiveStopping || closing || (job != nil && !keepLive) {
+                    fast.action = nil
+                }
+
+                if job != nil && !keepLive {
+                    row("停止当前收音", #selector(emergency))
+                }
+
+                let meetingRow = row("会议录音（\(link.deviceClips.count) 条）")
+                meetingRow.submenu = buildMeetingSubmenu(for: link)
+            }
+            if !closing {
+                let disconnectTitle =
+                    (link.ready || wifiExportActive || link.waitingButton || link.needsBind)
+                    ? "断开蓝牙" : "取消连接"
+                row(disconnectTitle, #selector(releaseDevice))
+            }
+        } else if uploadingMinutes {
+            row(exportProgress ?? "正在上传飞书妙记…")
+        } else {
+            let hasBinding = BindingStore().load() != nil
+            row(hasBinding ? "连接录音豆" : "查找并连接录音豆", #selector(connectPrimary))
+        }
+
+        menu.addItem(.separator())
+        let moreRow = row("设置与更多")
+        moreRow.submenu = buildSettingsSubmenu(driver: driver)
+        row("退出", #selector(quit))
+    }
+
+    private func buildMeetingSubmenu(for link: Recorder) -> NSMenu {
+        let sub = NSMenu()
+        if keepLive || keepLiveStopping {
+            sub.addItem(NSMenuItem(title: "请先取消勾选「⚡ 极速热待命」再导出", action: nil, keyEquivalent: ""))
+        } else if job != nil {
+            sub.addItem(NSMenuItem(title: "请等待当前收音结束后导出", action: nil, keyEquivalent: ""))
+        } else if link.deviceClips.isEmpty {
+            sub.addItem(NSMenuItem(title: "设备上暂无已结束的录音", action: nil, keyEquivalent: ""))
+        } else {
+            for clip in link.deviceClips {
+                let item = NSMenuItem(
+                    title: ExportStorage.clipLabel(clip),
+                    action: #selector(handleClip(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = clip
+                sub.addItem(item)
+            }
+        }
+        sub.addItem(.separator())
+        let busy = keepLive || keepLiveStopping || job != nil
+        if !link.deviceClips.isEmpty {
+            let clearAll = NSMenuItem(
+                title: "清空全部设备录音（\(link.deviceClips.count) 条）…",
+                action: busy ? nil : #selector(clearAllClips),
+                keyEquivalent: ""
+            )
+            clearAll.target = self
+            sub.addItem(clearAll)
+        }
+        let refresh = NSMenuItem(
+            title: "刷新设备录音列表",
+            action: busy ? nil : #selector(refreshClips),
+            keyEquivalent: ""
+        )
+        refresh.target = self
+        sub.addItem(refresh)
+        let openDir = NSMenuItem(
+            title: "打开本地导出目录", action: #selector(openExportFolder), keyEquivalent: "")
+        openDir.target = self
+        sub.addItem(openDir)
+        return sub
+    }
+
+    private func buildSettingsSubmenu(driver: UInt32?) -> NSMenu {
+        let sub = NSMenu()
+        @discardableResult func item(
+            _ title: String, _ action: Selector? = nil, checked: Bool = false
+        ) -> NSMenuItem {
+            let m = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            m.target = self
+            m.state = checked ? .on : .off
+            sub.addItem(m)
+            return m
+        }
+
+        // 触发范围二级子菜单
+        let scopeMenu = NSMenu()
+        for option in [TriggerScope.anyApp, .typelessAndDoubao, .typelessOnly] {
+            let s = NSMenuItem(
+                title: option.label, action: #selector(selectTriggerScope(_:)), keyEquivalent: "")
+            s.target = self
+            s.representedObject = option.rawValue
+            s.state = prefs.triggerScope == option ? .on : .off
+            scopeMenu.addItem(s)
+        }
+        let scopeRow = item("触发范围")
+        scopeRow.submenu = scopeMenu
+
+        item("听写后自动清理设备录音", #selector(toggleAutoCleanup), checked: prefs.autoCleanup)
+        item("连接后自动开启待命", #selector(toggleAutoArm), checked: prefs.autoArmOnConnect)
+        item(
+            "未待命时自动隐藏虚拟声卡（自动退回电脑麦）",
+            #selector(toggleAutoHideVirtualMic),
+            checked: prefs.autoHideVirtualMic
+        )
+        item("说完首句自动保持热待命（免后续吞首字）", #selector(toggleAutoKeepLiveAfterSpeech), checked: prefs.autoKeepLiveAfterSpeech)
+
+        let idleMenu = NSMenu()
+        for (mins, label) in [
+            (15, "15 分钟"),
+            (20, "20 分钟（推荐）"),
+            (30, "30 分钟"),
+            (0, "关闭（仅手动结束）"),
+        ] {
+            let m = NSMenuItem(title: label, action: #selector(selectKeepLiveIdleMinutes(_:)), keyEquivalent: "")
+            m.target = self
+            m.representedObject = mins
+            m.state = prefs.keepLiveIdleMinutes == mins ? .on : .off
+            idleMenu.addItem(m)
+        }
+        let idleRow = item("热待命空闲自动休眠")
+        idleRow.submenu = idleMenu
+
+        item("收音就绪时轻声提示", #selector(toggleReadySound), checked: prefs.playReadySound)
+        item("显示屏幕顶部浮窗", #selector(toggleFloatingHud), checked: prefs.showFloatingHud)
+        item("允许未经实测的固件版本（实验）", #selector(toggleAllowUnverifiedFirmware), checked: prefs.allowUnverifiedFirmware)
+        if isSmoke {
+            item("开机自动启动", #selector(toggleLaunchAtLogin), checked: false)
+        } else {
+            let loginStatus = SMAppService.mainApp.status
+            let loginTitle =
+                loginStatus == .requiresApproval ? "开机自动启动（需在系统设置允许）" : "开机自动启动"
+            item(loginTitle, #selector(toggleLaunchAtLogin), checked: loginStatus == .enabled)
+        }
+
+        sub.addItem(.separator())
+        if let link, !link.firmware.isEmpty {
+            let bindTag = link.authState == .authenticated ? "已绑定本机" : (link.needsBind ? "未鉴权" : "免鉴权")
+            let boxTag = link.boxBattery.isEmpty ? "" : " · 充电盒 \(link.boxBattery)"
+            item("固件 \(link.firmware) · \(bindTag)\(boxTag)")
+        } else {
+            let saved = BindingStore().load() != nil
+            item(saved ? "状态：未连接 · 本机已保存绑定" : "状态：未连接 · 尚未绑定")
+        }
+        let sysIn = AudioInventory.label(kAudioHardwarePropertyDefaultInputDevice)
+        let drvTag =
+            !AudioInventory.driverInstalled
+            ? "声卡未安装"
+            : (driver == nil
+                ? "声卡已自动隐藏"
+                : (AudioInventory.safe(driver!) ? "声卡就绪" : "声卡冲突"))
+        item("系统输入：\(sysIn) · \(drvTag)")
+
+        sub.addItem(.separator())
+        if link == nil {
+            item("重新查找录音豆", #selector(rescanAll))
+            if AudioInventory.driverInstalled && routeProbeUntil == 0 {
+                item("检查输入通道（不连接录音豆）", #selector(probe))
+            }
+        }
+        item("打开本地会议导出目录", #selector(openExportFolder))
+        if let link, link.ready, link.hasSavedBinding, !keepLive, !keepLiveStopping, job == nil,
+            !link.isExporting, !uploadingMinutes
+        {
+            item("解绑本机（切回原手机 App）…", #selector(unbindDevice))
+        }
+        item("使用说明（0.5）", #selector(help))
+        return sub
+    }
+
+    // MARK: - 偏好切换
+
+    @objc private func selectTriggerScope(_ item: NSMenuItem) {
+        guard let raw = item.representedObject as? String, let next = TriggerScope(rawValue: raw) else {
+            return
+        }
+        prefs.triggerScope = next
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleAutoCleanup() {
+        prefs.autoCleanup.toggle()
+        cleanup = prefs.autoCleanup
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleAutoArm() {
+        prefs.autoArmOnConnect.toggle()
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleAutoHideVirtualMic() {
+        prefs.autoHideVirtualMic.toggle()
+        prefsStore.save(prefs)
+        syncVirtualMicVisibility()
+    }
+
+    @objc private func toggleAutoKeepLiveAfterSpeech() {
+        prefs.autoKeepLiveAfterSpeech.toggle()
+        prefsStore.save(prefs)
+    }
+
+    @objc private func selectKeepLiveIdleMinutes(_ item: NSMenuItem) {
+        guard let mins = item.representedObject as? Int else { return }
+        prefs.keepLiveIdleMinutes = max(0, mins)
+        prefs.keepLiveIdleAutoOff = prefs.keepLiveIdleMinutes > 0
+        prefsStore.save(prefs)
+        if keepLive && keepLiveReady && !keepLiveGateOpen {
+            display("极速热待命（\(keepLiveIdleLabel)）")
+        }
+    }
+
+    @objc private func toggleReadySound() {
+        prefs.playReadySound.toggle()
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleFloatingHud() {
+        prefs.showFloatingHud.toggle()
+        if !prefs.showFloatingHud { hint.hide() }
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleAllowUnverifiedFirmware() {
+        prefs.allowUnverifiedFirmware.toggle()
+        prefsStore.save(prefs)
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+                display("已关闭开机自动启动")
+            } else {
+                try service.register()
+                if service.status == .requiresApproval {
+                    display("请在系统设置「登录项与扩展」中允许开机自启")
+                    SMAppService.openSystemSettingsLoginItems()
+                } else {
+                    display("已开启开机自动启动")
+                }
+            }
+        } catch {
+            notice("切换开机自启失败，请从「应用程序」打开后再试：\(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - 连接与绑定
+
+    @objc private func help() {
+        if let file = Bundle.main.url(forResource: "GUIDE", withExtension: "txt") {
+            NSWorkspace.shared.open(file)
+        }
+    }
+
+    private func notice(_ message: String, alwaysHud: Bool = true) {
+        display(message)
+        if alwaysHud || prefs.showFloatingHud {
+            hint.show(message, color: .systemOrange, temporary: true)
+        }
+    }
+
+    @objc private func connectPrimary() {
+        startScan(useSavedDevice: true)
+    }
+
+    @objc private func rescanAll() {
+        startScan(useSavedDevice: false)
+    }
+
+    private func startScan(
+        useSavedDevice: Bool, scanTimeout: TimeInterval = 25, initialStatus: String = "正在查找录音豆…"
+    ) {
+        guard link == nil, !armed else { return }
+        wifiReconnectWork?.cancel()
+        wifiReconnectWork = nil
+        cleanupIssue = nil
+        didInitialReady = false
+        askedToConnect = false
+        let bean = Recorder()
+        if FieldCheck.active, let index = CommandLine.arguments.firstIndex(of: "--device"),
+            CommandLine.arguments.indices.contains(index + 1),
+            let known = UUID(uuidString: CommandLine.arguments[index + 1])
+        {
+            bean.known = known
+        } else if useSavedDevice, let saved = bean.savedDeviceID {
+            bean.known = saved
+            bean.autoConnectSingle = true
+        } else if useSavedDevice {
+            bean.autoConnectSingle = true
+        }
+
+        bean.note = { [weak self, weak bean] message in
+            guard let self, let bean, self.link === bean else { return }
+            self.display(message)
+            if (self.guided || self.catalogOnly), !self.askedToConnect, !bean.candidates.isEmpty {
+                self.askedToConnect = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak bean] in
+                    guard let self, let bean, self.link === bean, bean.candidates.count == 1,
+                        let id = bean.candidates.keys.first
+                    else { return }
+                    bean.connect(id)
+                }
+            }
+            if bean.waitingButton {
+                self.hint.show("请 60 秒内按一下充电盒按键确认绑定", color: .systemBlue)
+            } else if bean.needsBind {
+                self.hint.show("请在菜单点「绑定到本机 Mac」完成 05.00 鉴权", color: .systemOrange, temporary: true)
+                if self.catalogOnly {
+                    self.shutdown()
+                    return
+                }
+            } else if bean.ready {
+                if !self.keepLive && self.job == nil { self.hint.hide() }
+                if !self.didInitialReady {
+                    self.didInitialReady = true
+                    FieldCheck.report("电量 \(bean.battery)")
+                    if self.catalogOnly {
+                        self.shutdown()
+                        return
+                    }
+                    if self.guided, bean.firmware == "05.00" {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                            self?.armStandby(interactive: false)
+                        }
+                    } else if self.prefs.autoArmOnConnect || self.pendingRestoreArmedAfterReconnect {
+                        self.pendingRestoreArmedAfterReconnect = false
+                        self.armStandby(interactive: false)
+                    }
+                }
+            }
+        }
+        bean.lost = { [weak self] msg in self?.shutdown(error: msg) }
+        bean.unbound = { [weak self] msg in self?.shutdown(noticeMessage: msg) }
+        bean.pcm = { [weak self] pcm in
+            guard let self, !self.closing else { return }
+            if self.keepLive {
+                if !self.keepLiveReady {
+                    self.keepLiveReady = true
+                    self.keepLiveStartedAt = uptime()
+                    self.keepLiveLastActive = uptime()
+                    self.display("极速热待命（\(self.keepLiveIdleLabel)）")
+                    if self.prefs.showFloatingHud {
+                        self.hint.show("极速模式已就绪 · 随时开口零延迟", color: .systemGreen, temporary: true)
+                    }
+                }
+                guard self.keepLiveGateOpen else { return }
+                if FieldCheck.active {
+                    self.samples += pcm.count
+                    for v in pcm { self.peak = max(self.peak, abs(Int(v))) }
+                }
+                self.output?.queue.push(pcm)
+                return
+            }
+            guard self.gate.state == .active else { return }
+            if FieldCheck.active {
+                self.samples += pcm.count
+                for v in pcm { self.peak = max(self.peak, abs(Int(v))) }
+            }
+            self.output?.queue.push(pcm)
+        }
+        link = bean
+        bean.scan(timeout: scanTimeout, initialStatus: initialStatus)
+        setTimer(interval: 0.15)
+    }
+
+    @objc private func selectDevice(_ item: NSMenuItem) {
+        if let id = item.representedObject as? UUID { link?.connect(id) }
+    }
+
+    @objc private func bindDevice() {
+        guard let bean = link, !armed, !bean.waitingButton, !bean.isExporting, !uploadingMinutes else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "将录音豆绑定到本机 Mac？"
+        alert.informativeText = """
+            目标设备固件 \(bean.firmware)，电量 \(bean.battery)。
+
+            • 请确保录音头放在充电盒里（触点接通），并建议先在原手机 App 中解绑设备。
+            • 点击「开始绑定」后，在 60 秒内按一下充电盒实体按键确认。
+            • 若此前绑定在其他账号，按键确认后设备会自动清空旧录音文件。
+            • 绑定密钥保存在本机 ~/Library/Application Support/BeanMic/binding.json（0600 权限），以后随时可解绑归还手机 App。
+            """
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "开始绑定")
+        guard alert.runModal() == .alertSecondButtonReturn, self.link === bean else { return }
+        cleanupIssue = nil
+        bean.startBind()
+    }
+
+    @objc private func unbindDevice() {
+        guard let bean = link, bean.ready, !keepLive, !keepLiveStopping, job == nil,
+            !bean.isExporting, !uploadingMinutes
+        else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "解绑本机 Mac？"
+        alert.informativeText = """
+            将向录音豆发送解绑指令并清除本机保存的绑定密钥，随后断开蓝牙。
+            如有未导出的会议录音，请先通过「会议录音」导出再解绑。
+            """
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "确认解绑")
+        guard alert.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else { return }
+        if armed {
+            output?.close()
+            output = nil
+            gate = TriggerGate()
+            syncVirtualMicVisibility()
+        }
+        bean.unbindFromMac()
+    }
+
+    // MARK: - 待命与极速零延迟切换
+
+    @objc private func toggleStandby() {
+        if armed {
+            disarmStandby()
+        } else {
+            armStandby(interactive: true)
+        }
+    }
+
+    private func armStandby(interactive: Bool) {
+        guard !catalogOnly, let bean = link, bean.ready, !armed, !bean.isExporting, !uploadingMinutes else {
+            return
+        }
+        guard AudioInventory.driverInstalled else {
+            if interactive { notice("专用虚拟声卡未安装") }
+            else { display("专用虚拟声卡未安装") }
+            return
+        }
+        if !FirmwareSupport.isAllowed(bean.firmware, allowUnverified: prefs.allowUnverifiedFirmware) {
+            guard interactive else {
+                display("未实测固件 \(bean.firmware)，请手动点击待命以实验性启用")
+                return
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "实验性启用未实测固件 \(bean.firmware)？"
+            alert.informativeText = """
+                当前已实测兼容的固件版本：04.92 / 05.00。
+                检测到设备固件为 \(bean.firmware)，仍可尝试沿用相同 BLE 协议启用实时收音，建议先用非重要短句测试收音与清理回读是否正常。
+                """
+            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: "实验性启用")
+            guard alert.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else { return }
+            prefs.allowUnverifiedFirmware = true
+            prefsStore.save(prefs)
+        }
+        guard let id = AudioInventory.ensureVirtualMicReady(), AudioInventory.safe(id) else {
+            syncVirtualMicVisibility()
+            if interactive { notice("请保持系统默认输入输出为原设备，仅在语音输入法中选专用声卡") }
+            else { display("声卡设为系统默认或未能启用，未自动待命") }
+            return
+        }
+        guard AudioInventory.audience(id, scope: prefs.triggerScope) == .none else {
+            syncVirtualMicVisibility()
+            if interactive { notice("请先关闭麦克风设置预览并结束其他收音") }
+            else { display("专用声卡正被占用，未自动待命") }
+            return
+        }
+        cleanupIssue = nil
+        cleanup = prefs.autoCleanup
+        lastReading = nil
+        output = BeanOutput(id: id)
+        gate = TriggerGate()
+        setTimer(interval: 0.02)  // 20ms 高响应轮询
+        if guided { _ = pad?.activate(options: [.activateAllWindows]) }
+        display("按需待命")
+        if prefs.showFloatingHud {
+            hint.show("已待命 · 按语音输入快捷键即可收音", color: .labelColor, temporary: true)
+        }
+    }
+
+    private func disarmStandby() {
+        guard armed, !closing else { return }
+        if keepLive {
+            disArmAfterJob = true
+            stopKeepLive(autoOff: false)
+            return
+        }
+        if job != nil {
+            disArmAfterJob = true
+            stopJob(nil)
+            return
+        }
+        finishDisarm()
+    }
+
+    private func finishDisarm() {
+        disArmAfterJob = false
+        keepLive = false
+        keepLiveGateOpen = false
+        keepLiveReady = false
+        keepLiveStopping = false
+        audible = false
+        output?.close()
+        output = nil
+        gate = TriggerGate()
+        setTimer(interval: 0.15)
+        syncVirtualMicVisibility()
+        hint.hide()
+        if let link, link.ready {
+            display("已暂停待命 · 可随时导出会议录音")
+            link.refreshLibrary()
+        } else {
+            display("未连接")
+        }
+    }
+
+    @objc private func toggleKeepLive() {
+        guard !closing, !keepLiveStopping else { return }
+        if keepLive {
+            stopKeepLive(autoOff: false)
+        } else {
+            startKeepLive()
+        }
+    }
+
+    private func startKeepLive() {
+        guard let bean = link, bean.ready, job == nil, !bean.isExporting, !uploadingMinutes else { return }
+        if !armed { armStandby(interactive: true) }
+        guard armed, let output else { return }
+        output.queue.setStartupSamples(960)  // 极速模式 20ms（1 帧）即吐声
+        do { try output.start() } catch {
+            notice("无法打开专用声卡，未进入极速模式")
+            return
+        }
+        cleanupIssue = nil
+        cleanup = prefs.autoCleanup
+        keepLive = true
+        keepLiveGateOpen = false
+        keepLiveReady = false
+        keepLiveStopping = false
+        keepLiveStartedAt = uptime()
+        keepLiveLastActive = keepLiveStartedAt
+        audible = false
+        samples = 0
+        peak = 0
+        gate = TriggerGate()
+        setTimer(interval: 0.02)
+        display("极速预热中…")
+
+        let next = Dictation(cleanup: cleanup, knownBefore: bean.knownCleanLibrary)
+        next.mayStart = { [weak self] in
+            guard let self, self.keepLive, !self.closing, let id = self.output?.id else { return false }
+            return AudioInventory.safe(id)
+        }
+        next.onFinish = { [weak self] result in self?.finished(result) }
+        job = next
+        bean.begin(next)
+    }
+
+    private func promoteToKeepLive(now: Instant) {
+        guard let output else {
+            stopJob(nil)
+            return
+        }
+        keepLive = true
+        keepLiveReady = true
+        keepLiveGateOpen = false
+        keepLiveStopping = false
+        keepLiveStartedAt = job?.started ?? now
+        keepLiveLastActive = now
+        audible = false
+        output.queue.clear()
+        output.queue.setStartupSamples(960)  // 后续句 20ms（1 帧）即吐声
+        gate = TriggerGate()  // 立刻归零，下一句 0ms 冷却即可零延迟开口
+        display("极速热待命（\(keepLiveIdleLabel)）")
+        if prefs.showFloatingHud { hint.hide() }
+    }
+
+    private func stopKeepLive(autoOff: Bool, customMessage: String? = nil) {
+        guard keepLive, !keepLiveStopping else { return }
+        keepLive = false
+        keepLiveGateOpen = false
+        keepLiveReady = false
+        keepLiveStopping = true
+        audible = false
+        gate = TriggerGate()
+        output?.close()
+        let msg =
+            customMessage
+            ?? (autoOff
+                ? "空闲 \(prefs.keepLiveIdleMinutes) 分钟，正在清理并退回省电待命…"
+                : "正在退出极速热待命并清理…")
+        display(msg)
+        if let job {
+            job.stop(uptime())
+        } else {
+            keepLiveStopping = false
+            if disArmAfterJob { finishDisarm() } else { display("按需待命") }
+        }
+    }
+
+    // MARK: - 会议录音导出与上传飞书妙记
+
+    @objc private func refreshClips() {
+        guard let bean = link, bean.ready, !keepLive, !keepLiveStopping, job == nil,
+            !bean.isExporting, !uploadingMinutes
+        else { return }
+        bean.refreshLibrary()
+    }
+
+    @objc private func openExportFolder() {
+        let dir = ExportStorage.directory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
+
+    @objc private func handleClip(_ item: NSMenuItem) {
+        guard let clip = item.representedObject as? Clip,
+            let bean = link, bean.ready, !keepLive, !keepLiveStopping, job == nil,
+            !wifiExportActive, !bean.isExporting, !uploadingMinutes
+        else { return }
+        let wasArmed = armed
+        if wasArmed {
+            output?.close()
+            output = nil
+            gate = TriggerGate()
+            setTimer(interval: 0.15)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        let hasCLI = FeishuMinutesUploader.findLarkCLI() != nil
+        let alert = NSAlert()
+        alert.messageText = "会议录音：\(ExportStorage.clipLabel(clip))"
+        alert.informativeText = """
+            音频将无损封装为标准 OGG (Opus) 存入纯本地目录（不同步 iCloud）：
+            \(ExportStorage.directory.path)
+
+            • 勾选上传飞书妙记后，妙记创建成功会自动清理本机临时文件（仅本地导出或上传失败时保留）。
+            • Wi-Fi 热点快传：速度快 10 倍以上，适合长会议（开启后会临时断开蓝牙并借用 Mac 的 Wi-Fi 网卡连入录音豆热点；约 8–12 秒自动连接，传完后自动切回蓝牙；若 35 秒无人连入设备会自动关闭热点）。
+            • 蓝牙导出：不切换 Wi-Fi、不断蓝牙，适合 2 分钟以内录音或不便切网的场景。
+            """
+        let wifiBox = NSButton(
+            checkboxWithTitle: "使用 Wi-Fi 热点快传（推荐 2 分钟以上长会议）", target: nil, action: nil)
+        wifiBox.state = clip.ms >= 120_000 ? .on : .off
+        wifiBox.sizeToFit()
+
+        let uploadBox = NSButton(
+            checkboxWithTitle: hasCLI ? "导出后自动上传到飞书妙记（可选扩展）" : "可选扩展：未检测到 lark-cli，仅导出本地 OGG",
+            target: nil, action: nil)
+        uploadBox.state = hasCLI ? .on : .off
+        uploadBox.isEnabled = hasCLI
+        uploadBox.sizeToFit()
+
+        let stack = NSStackView(views: [wifiBox, uploadBox])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.frame = NSRect(x: 0, y: 0, width: 320, height: 46)
+        alert.accessoryView = stack
+
+        alert.addButton(withTitle: "开始导出")
+        alert.addButton(withTitle: "直接删除这条录音")
+        alert.addButton(withTitle: "取消")
+        let choice = alert.runModal()
+        guard self.link === bean, bean.ready else { return }
+        if choice == .alertSecondButtonReturn {
+            confirmDirectDelete(clip, on: bean, restoreArmed: wasArmed)
+            return
+        }
+        guard choice == .alertFirstButtonReturn else {
+            if wasArmed { armStandby(interactive: false) }
+            return
+        }
+        let useWifi = wifiBox.state == .on
+        let shouldUpload = hasCLI && uploadBox.state == .on
+
+        if useWifi {
+            startWifiExport(clip: clip, on: bean, shouldUpload: shouldUpload, restoreArmed: wasArmed)
+            return
+        }
+
+        syncVirtualMicVisibility()
+        exportProgress = "正在向录音豆请求音频…"
+        display(exportProgress!)
+        hint.show("正在通过蓝牙导出会议录音，请保持录音豆靠近 Mac", color: .systemBlue)
+
+        bean.exportClip(
+            clip,
+            progress: { [weak self] msg in
+                self?.exportProgress = msg
+                self?.display(msg)
+            },
+            completion: { [weak self, weak bean] result in
+                guard let self else { return }
+                self.exportProgress = nil
+                switch result {
+                case .failure(let err):
+                    self.hint.hide()
+                    self.notice("会议录音导出失败（\(err)），设备原件未变动")
+                    if wasArmed, self.link?.ready == true { self.armStandby(interactive: false) }
+                case .success(let exported):
+                    self.completeExportedClip(
+                        exported, on: bean, shouldUpload: shouldUpload,
+                        waitForNormalNetworkFrom: nil, restoreArmed: wasArmed)
+                }
+            }
+        )
+    }
+
+    private func startWifiExport(
+        clip: Clip, on bean: Recorder, shouldUpload: Bool, restoreArmed: Bool
+    ) {
+        guard let sessionKey = bean.currentSessionKey else {
+            notice("缺少会话密钥，请重新连接录音豆")
+            if restoreArmed, bean.ready { armStandby(interactive: false) }
+            return
+        }
+        wifiReconnectWork?.cancel()
+        wifiReconnectWork = nil
+        wifiSessionToken += 1
+        let token = wifiSessionToken
+        wifiExportActive = true
+        wifiRestoreArmed = restoreArmed
+        wifiManualPrompted = false
+        syncVirtualMicVisibility()
+        bean.suppressDisconnectForWifi = true
+        exportProgress = "正在开启录音豆 Wi-Fi 热点…"
+        display(exportProgress!)
+        hint.show("正在开启录音豆 Wi-Fi 热点…", color: .systemBlue)
+
+        bean.openWifiSoftAp { [weak self, weak bean] result in
+            guard let self, self.wifiExportActive, self.wifiSessionToken == token else { return }
+            switch result {
+            case .failure:
+                self.recoverAfterWifi(
+                    statusMessage: "开启录音豆 Wi-Fi 热点失败，可改用蓝牙导出",
+                    showNotice: true,
+                    reconnectDelay: 2.0,
+                    restoreArmed: restoreArmed
+                )
+            case .success(let endpoint):
+                self.activeWifiEndpoint = endpoint
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(endpoint.password, forType: .string)
+                self.exportProgress = "热点启动中（\(endpoint.ssid)），约 8 秒后自动连接…"
+                self.display(self.exportProgress!)
+                self.hint.show(
+                    "录音豆热点「\(endpoint.ssid)」正在启动（约 8 秒），稍后将自动连入…（密码已复制）",
+                    color: .systemBlue
+                )
+                // 05.00 固件在 1A/05 后 2s 断开蓝牙并启动 35s 热点超时（t=2s→37s），约 6-10s 才发出广播。
+                self.pollForSoftApJoin(
+                    endpoint: endpoint, token: token, clip: clip, sessionKey: sessionKey, on: bean,
+                    shouldUpload: shouldUpload, restoreArmed: restoreArmed)
+                self.scheduleWifiAutoJoin(
+                    endpoint: endpoint, token: token, attempt: 1, delays: [7.5, 3.5, 4.0])
+            }
+        }
+    }
+
+    private func scheduleWifiAutoJoin(
+        endpoint: WifiEndpoint, token: Int, attempt: Int, delays: [TimeInterval]
+    ) {
+        guard attempt <= delays.count else { return }
+        wifiAutoJoinWork?.cancel()
+        let delay = delays[attempt - 1]
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.wifiExportActive, self.wifiSessionToken == token else { return }
+            if WifiNetwork.isOnSoftApSubnet(deviceIP: endpoint.ip) { return }
+            self.exportProgress = "正在自动连接热点「\(endpoint.ssid)」（\(attempt)/\(delays.count)）…"
+            self.display(self.exportProgress!)
+            WifiNetwork.tryAutoJoin(ssid: endpoint.ssid, password: endpoint.password) {
+                [weak self] outcome in
+                guard let self, self.wifiExportActive, self.wifiSessionToken == token else { return }
+                if WifiNetwork.isOnSoftApSubnet(deviceIP: endpoint.ip) { return }
+                switch outcome {
+                case .joined:
+                    self.exportProgress = "已加入热点「\(endpoint.ssid)」，等待分配 IP…"
+                    self.display(self.exportProgress!)
+                    self.hint.show("已自动连入录音豆热点，正在等待分配局域网 IP…", color: .systemBlue)
+                case .notFound where attempt < delays.count:
+                    self.exportProgress =
+                        "热点仍在启动，即将重试自动连接（\(attempt + 1)/\(delays.count)）…"
+                    self.display(self.exportProgress!)
+                    self.scheduleWifiAutoJoin(
+                        endpoint: endpoint, token: token, attempt: attempt + 1, delays: delays)
+                case .notFound, .failed:
+                    self.wifiManualPrompted = true
+                    let rem = max(1, Int(ceil(self.wifiPollDeadline - uptime())))
+                    self.exportProgress = "请手动连接 Wi-Fi：\(endpoint.ssid)（剩余 \(rem) 秒）"
+                    self.display(self.exportProgress!)
+                    self.hint.show(
+                        "请立即在右上角 Wi-Fi 手动连接「\(endpoint.ssid)」（密码已复制，热点约 \(rem) 秒后自动关闭）",
+                        color: .systemOrange
+                    )
+                }
+            }
+        }
+        wifiAutoJoinWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func pollForSoftApJoin(
+        endpoint: WifiEndpoint, token: Int, clip: Clip, sessionKey: Data, on bean: Recorder?,
+        shouldUpload: Bool, restoreArmed: Bool
+    ) {
+        wifiPollTimer?.invalidate()
+        // 匹配 05.00 固件 2s 延时 + 35s wifi_timeout_handler + 5s DHCP 余量，避免超时后让用户点击失效缓存热点。
+        wifiPollDeadline = uptime() + 42
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self, weak bean] t in
+            guard let self, self.wifiExportActive, self.wifiSessionToken == token else {
+                t.invalidate()
+                return
+            }
+            if WifiNetwork.isOnSoftApSubnet(deviceIP: endpoint.ip) {
+                t.invalidate()
+                self.wifiPollTimer = nil
+                self.wifiAutoJoinWork?.cancel()
+                self.wifiAutoJoinWork = nil
+                self.exportProgress = "已连上热点，正在建立快传连接…"
+                self.display(self.exportProgress!)
+                self.hint.show("已连上录音豆热点，正在高速拉取录音…", color: .systemBlue)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self, weak bean] in
+                    guard let self, self.wifiExportActive, self.wifiSessionToken == token else { return }
+                    let transfer = WifiClipTransfer(
+                        endpoint: endpoint,
+                        clip: clip,
+                        sessionKey: sessionKey,
+                        progress: { [weak self] msg in
+                            guard let self, self.wifiSessionToken == token else { return }
+                            self.exportProgress = msg
+                            self.display(msg)
+                        },
+                        completion: { [weak self, weak bean] res in
+                            guard let self, self.wifiSessionToken == token else { return }
+                            self.wifiTransfer = nil
+                            switch res {
+                            case .failure(let err):
+                                self.recoverAfterWifi(
+                                    statusMessage: err.localizedDescription,
+                                    showNotice: true,
+                                    reconnectDelay: 2.5,
+                                    restoreArmed: restoreArmed
+                                )
+                            case .success(let exported):
+                                bean?.closeWifiSoftAp()
+                                bean?.suppressDisconnectForWifi = false
+                                self.cleanupWifiState()
+                                if self.link?.ready != true {
+                                    self.detachZombieLinkForPostWifi()
+                                }
+                                self.completeExportedClip(
+                                    exported, on: self.link, shouldUpload: shouldUpload,
+                                    waitForNormalNetworkFrom: endpoint.ip, restoreArmed: restoreArmed,
+                                    fromWifi: true)
+                            }
+                        }
+                    )
+                    self.wifiTransfer = transfer
+                    transfer.start()
+                }
+                return
+            }
+            let remaining = self.wifiPollDeadline - uptime()
+            if remaining <= 0 {
+                t.invalidate()
+                self.wifiPollTimer = nil
+                self.recoverAfterWifi(
+                    statusMessage: WifiExportError.subnetTimeout.localizedDescription,
+                    showNotice: true,
+                    reconnectDelay: 2.0,
+                    restoreArmed: restoreArmed
+                )
+            } else if self.wifiManualPrompted {
+                let rem = max(1, Int(ceil(remaining)))
+                self.exportProgress = "请手动连接 Wi-Fi：\(endpoint.ssid)（剩余 \(rem) 秒）"
+                self.display(self.exportProgress!)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        wifiPollTimer = timer
+    }
+
+    @objc private func cancelWifiExport() {
+        guard wifiExportActive else { return }
+        recoverAfterWifi(
+            statusMessage: "已取消 Wi-Fi 快传",
+            showNotice: false,
+            reconnectDelay: 2.0,
+            restoreArmed: wifiRestoreArmed
+        )
+    }
+
+    // 统一处理 Wi-Fi 快传取消、超时或失败后的状态回收：
+    // 05.00 开启热点第 2 秒会主动断开 BLE；若此时蓝牙已断，必须清理僵尸连接并自动扫描重连，避免卡死。
+    private func recoverAfterWifi(
+        statusMessage: String, showNotice: Bool, reconnectDelay: TimeInterval, restoreArmed: Bool
+    ) {
+        wifiSessionToken += 1
+        let ep = activeWifiEndpoint
+        cleanupWifiState()
+        if let ep {
+            WifiNetwork.leaveSoftApIfNeeded(deviceIP: ep.ip)
+        }
+        if let bean = link, bean.ready {
+            bean.closeWifiSoftAp()
+            bean.suppressDisconnectForWifi = false
+            if showNotice { notice(statusMessage) } else { display(statusMessage) }
+            if restoreArmed { armStandby(interactive: false) }
+            return
+        }
+        detachZombieLinkForPostWifi()
+        let fullMsg =
+            statusMessage.contains("重连")
+            ? statusMessage : "\(statusMessage)，等待录音豆切回蓝牙并自动重连…"
+        if showNotice { notice(fullMsg) } else { display(fullMsg) }
+        schedulePostWifiReconnect(delay: reconnectDelay, restoreArmed: restoreArmed)
+    }
+
+    private func detachZombieLinkForPostWifi() {
+        stopTimer()
+        link?.disconnect()
+        link = nil
+        didInitialReady = false
+    }
+
+    private func schedulePostWifiReconnect(delay: TimeInterval, restoreArmed: Bool) {
+        wifiReconnectWork?.cancel()
+        pendingRestoreArmedAfterReconnect = restoreArmed
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.link == nil, !self.closing, !self.quitting, !self.uploadingMinutes
+            else { return }
+            self.wifiReconnectWork = nil
+            // 扫描超时 50 秒，覆盖 05.00 固件最坏 35 秒热点超时后再恢复 BLE 广播的窗口。
+            self.startScan(
+                useSavedDevice: true, scanTimeout: 50,
+                initialStatus: "等待录音豆切回蓝牙并自动重连…")
+        }
+        wifiReconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cleanupWifiState() {
+        wifiAutoJoinWork?.cancel()
+        wifiAutoJoinWork = nil
+        wifiPollTimer?.invalidate()
+        wifiPollTimer = nil
+        wifiTransfer?.cancel()
+        wifiTransfer = nil
+        activeWifiEndpoint = nil
+        wifiExportActive = false
+        wifiManualPrompted = false
+        exportProgress = nil
+        hint.hide()
+    }
+
+    private func completeExportedClip(
+        _ exported: ExportedClip, on bean: Recorder?, shouldUpload: Bool,
+        waitForNormalNetworkFrom softApIP: String?, restoreArmed: Bool, fromWifi: Bool = false
+    ) {
+        do {
+            let oggURL = try ExportStorage.saveOgg(exported.oggData, clip: exported.clip)
+            let highlightNote =
+                exported.highlightOffsetsMs.isEmpty
+                ? ""
+                : "（含 \(exported.highlightOffsetsMs.count) 处双击重点）"
+            guard shouldUpload else {
+                hint.hide()
+                NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+                if let bean, self.link === bean, bean.ready {
+                    display("已导出 OGG\(highlightNote)：\(oggURL.lastPathComponent)")
+                    askDeleteExportedClip(exported.clip, on: bean)
+                    if restoreArmed, self.link?.ready == true { armStandby(interactive: false) }
+                } else if fromWifi && self.link == nil {
+                    display("已导出 OGG\(highlightNote)，正在自动重连蓝牙…")
+                    schedulePostWifiReconnect(delay: 3.0, restoreArmed: restoreArmed)
+                } else {
+                    display("已导出 OGG\(highlightNote)：\(oggURL.lastPathComponent)")
+                }
+                return
+            }
+            uploadingMinutes = true
+            let runUpload = { [weak self, weak bean] in
+                guard let self else { return }
+                self.exportProgress = "音频已导出，正在上传飞书妙记…"
+                self.display(self.exportProgress!)
+                self.hint.show("音频已保存，正在上传生成飞书妙记…", color: .systemBlue)
+                FeishuMinutesUploader.upload(
+                    oggFile: oggURL,
+                    progress: { [weak self] step in
+                        self?.exportProgress = step
+                        self?.display(step)
+                    },
+                    completion: { [weak self, weak bean] uploadResult in
+                        guard let self else { return }
+                        self.uploadingMinutes = false
+                        self.exportProgress = nil
+                        self.hint.hide()
+                        switch uploadResult {
+                        case .failure(let err):
+                            self.display("上传失败，本地 OGG 已保存")
+                            NSApp.activate(ignoringOtherApps: true)
+                            let failAlert = NSAlert()
+                            failAlert.messageText = "上传飞书妙记失败（本地文件已保存）"
+                            failAlert.informativeText =
+                                "\(err.localizedDescription)\n\n音频已完整保存在：\n\(oggURL.path)"
+                            failAlert.addButton(withTitle: "在访达中显示")
+                            failAlert.addButton(withTitle: "关闭")
+                            if failAlert.runModal() == .alertFirstButtonReturn {
+                                NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+                            }
+                        case .success(let res):
+                            let localRemoved = ExportStorage.removeLocalFile(at: oggURL)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(res.minuteURL, forType: .string)
+                            self.display("已上传飞书妙记\(highlightNote) · 链接已复制")
+                            NSApp.activate(ignoringOtherApps: true)
+                            let okAlert = NSAlert()
+                            okAlert.messageText = "飞书妙记已创建\(highlightNote)"
+                            let localNote =
+                                localRemoved
+                                ? "本机临时音频文件已自动清理。"
+                                : "本机临时文件未能自动删除：\n\(oggURL.path)"
+                            okAlert.informativeText = """
+                                妙记链接（已复制到剪贴板）：
+                                \(res.minuteURL)
+
+                                \(localNote)
+                                妙记正在飞书云端异步转写，打开链接即可查看进度。
+                                """
+                            okAlert.addButton(withTitle: "在浏览器打开妙记")
+                            okAlert.addButton(withTitle: "完成")
+                            if okAlert.runModal() == .alertFirstButtonReturn,
+                                let linkURL = URL(string: res.minuteURL)
+                            {
+                                NSWorkspace.shared.open(linkURL)
+                            }
+                            if let bean, self.link === bean, bean.ready {
+                                self.askDeleteExportedClip(exported.clip, on: bean)
+                            }
+                        }
+                        if restoreArmed, self.link?.ready == true {
+                            self.armStandby(interactive: false)
+                        } else if fromWifi && self.link == nil {
+                            self.schedulePostWifiReconnect(delay: 1.5, restoreArmed: restoreArmed)
+                        }
+                    }
+                )
+            }
+
+            if let softApIP, WifiNetwork.isOnSoftApSubnet(deviceIP: softApIP) {
+                exportProgress = "快传完成，等待 Mac 切回原 Wi-Fi 后上传妙记…"
+                display(exportProgress!)
+                hint.show("快传完成，等待 Mac 切回原网络后自动上传飞书妙记…", color: .systemBlue)
+                let deadline = uptime() + 25
+                let forceLeaveAt = uptime() + 6
+                var forcedLeave = false
+                let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] t in
+                    guard let self else {
+                        t.invalidate()
+                        return
+                    }
+                    if !WifiNetwork.isOnSoftApSubnet(deviceIP: softApIP) {
+                        t.invalidate()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { runUpload() }
+                    } else if !forcedLeave && uptime() >= forceLeaveAt {
+                        forcedLeave = true
+                        WifiNetwork.leaveSoftApIfNeeded(deviceIP: softApIP)
+                    } else if uptime() >= deadline {
+                        t.invalidate()
+                        self.uploadingMinutes = false
+                        self.exportProgress = nil
+                        self.hint.hide()
+                        self.display("快传已保存，请切回原 Wi-Fi 后手动上传")
+                        NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+                        if fromWifi && self.link == nil {
+                            self.schedulePostWifiReconnect(delay: 2.0, restoreArmed: restoreArmed)
+                        }
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+            } else {
+                runUpload()
+            }
+        } catch {
+            hint.hide()
+            notice("保存本地 OGG 失败：\(error.localizedDescription)")
+            if restoreArmed, self.link?.ready == true {
+                armStandby(interactive: false)
+            } else if fromWifi && self.link == nil {
+                schedulePostWifiReconnect(delay: 2.0, restoreArmed: restoreArmed)
+            }
+        }
+    }
+
+    private func confirmDirectDelete(_ clip: Clip, on bean: Recorder, restoreArmed: Bool) {
+        NSApp.activate(ignoringOtherApps: true)
+        let confirm = NSAlert()
+        confirm.messageText = "确认直接永久删除这条录音？"
+        confirm.informativeText = """
+            录音：\(ExportStorage.clipLabel(clip))
+            尚未导出备份，删除后无法恢复。删除后会自动回读设备目录确认。
+            """
+        confirm.addButton(withTitle: "取消")
+        confirm.addButton(withTitle: "永久删除")
+        guard confirm.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else {
+            if restoreArmed, self.link?.ready == true { armStandby(interactive: false) }
+            return
+        }
+        bean.deleteClip(clip) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success:
+                self.display("已核对并删除该条设备录音")
+            case .failure:
+                self.notice("删除或回读目录未确认，请先刷新列表核对")
+            }
+            if restoreArmed, self.link?.ready == true { self.armStandby(interactive: false) }
+        }
+    }
+
+    @objc private func clearAllClips() {
+        guard let bean = link, bean.ready, !bean.deviceClips.isEmpty, !keepLive, !keepLiveStopping,
+            job == nil, !bean.isExporting, !uploadingMinutes
+        else { return }
+        let clips = bean.deviceClips
+        let wasArmed = armed
+        if wasArmed {
+            output?.close()
+            output = nil
+            gate = TriggerGate()
+            setTimer(interval: 0.15)
+        }
+        let totalSec = clips.reduce(0) { $0 + max(1, Int(($1.ms + 500) / 1000)) }
+        let totalMin = totalSec / 60
+        let remSec = totalSec % 60
+        let totalLabel = totalMin > 0 ? "\(totalMin)分\(remSec)秒" : "\(remSec)秒"
+        NSApp.activate(ignoringOtherApps: true)
+        let confirm = NSAlert()
+        confirm.messageText = "确认清空录音豆上的全部 \(clips.count) 条录音？"
+        confirm.informativeText = """
+            将永久删除设备上全部 \(clips.count) 条已结束录音（总时长约 \(totalLabel)），删除后无法恢复。
+            删除完毕后会自动回读目录确认已清零。
+            """
+        confirm.addButton(withTitle: "取消")
+        confirm.addButton(withTitle: "全部永久删除")
+        guard confirm.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else {
+            if wasArmed, self.link?.ready == true { armStandby(interactive: false) }
+            return
+        }
+        bean.deleteClips(clips) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let count):
+                self.display("已核对并清空全部 \(count) 条设备录音")
+            case .failure:
+                self.notice("批量删除或回读目录未确认，请刷新列表核对")
+            }
+            if wasArmed, self.link?.ready == true { self.armStandby(interactive: false) }
+        }
+    }
+
+    private func askDeleteExportedClip(_ clip: Clip, on bean: Recorder) {
+        NSApp.activate(ignoringOtherApps: true)
+        let confirm = NSAlert()
+        confirm.messageText = "是否从录音豆删除这条已导出录音？"
+        confirm.informativeText = """
+            录音：\(ExportStorage.clipLabel(clip))
+            本地备份已保存完毕。删除后不可恢复；如需保险，可保留在录音豆上。
+            """
+        confirm.addButton(withTitle: "保留在录音豆上")
+        confirm.addButton(withTitle: "删除并回读核对")
+        guard confirm.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else { return }
+        bean.deleteClip(clip) { [weak self] result in
+            switch result {
+            case .success:
+                self?.display("已核对并删除该条录音")
+            case .failure:
+                self?.notice("删除或回读目录未确认，请先刷新列表核对")
+            }
+        }
+    }
+
+    // MARK: - 通道检查
+
+    @objc private func probe() {
+        guard link == nil, !armed, AudioInventory.driverInstalled,
+            let target = AudioInventory.ensureVirtualMicReady(), AudioInventory.safe(target)
+        else {
+            syncVirtualMicVisibility()
+            notice("请保留原系统输入输出，仅在语音输入法中选择专用声卡")
+            return
+        }
+        routeProbeUntil = uptime() + 25
+        display("等待语音输入法打开专用声卡…")
+        hint.show("请按你的语音输入快捷键测试通道，再按一次结束", color: .labelColor)
+        setTimer(interval: 0.02)
+    }
+
+    @objc private func cancelProbe() {
+        routeProbeUntil = 0
+        stopTimer()
+        syncVirtualMicVisibility()
+        hint.hide()
+        display("未连接")
+    }
+
+    // MARK: - 轮询与核心状态流转
+
+    private func setTimer(interval: TimeInterval) {
+        if ticker != nil && abs(tickerInterval - interval) < 0.001 { return }
+        ticker?.invalidate()
+        tickerInterval = interval
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(t, forMode: .common)
+        ticker = t
+    }
+
+    private func stopTimer() {
+        ticker?.invalidate()
+        ticker = nil
+        tickerInterval = 0
+    }
+
+    private func actOnDemand(_ action: TriggerGate.Action, now: Instant) {
+        switch action {
+        case .none: break
+        case .start:
+            guard let bean = link, bean.ready, let output, job == nil else {
+                shutdown(error: "连接不可用")
+                return
+            }
+            output.queue.setStartupSamples(1920)  // 40ms（2 帧）启动缓冲
+            do { try output.start() } catch {
+                shutdown(error: "无法打开专用声卡，未启动录音豆")
+                return
+            }
+            cleanup = prefs.autoCleanup
+            samples = 0
+            peak = 0
+            let next = Dictation(cleanup: cleanup, knownBefore: bean.knownCleanLibrary)
+            next.mayStart = { [weak self] in
+                guard let self, self.gate.state == .active, !self.closing, let id = self.output?.id else {
+                    return false
+                }
+                return self.allowedFocus() && AudioInventory.safe(id)
+                    && AudioInventory.audience(id, scope: self.prefs.triggerScope) == .active
+            }
+            next.onFinish = { [weak self] result in self?.finished(result) }
+            job = next
+            display("正在准备收音…")
+            if prefs.showFloatingHud { hint.show("正在准备录音豆…", color: .labelColor) }
+            bean.begin(next)
+        case .stop:
+            if prefs.autoKeepLiveAfterSpeech, !guided, !closing, !disArmAfterJob,
+                let job, job.stage == .streaming, job.receivedAudio
+            {
+                promoteToKeepLive(now: now)
+            } else {
+                stopJob(nil)
+            }
+        }
+    }
+
+    private func actKeepLive(_ action: TriggerGate.Action, now: Instant) {
+        guard let output else { return }
+        switch action {
+        case .none: break
+        case .start:
+            output.queue.clear()
+            keepLiveGateOpen = true
+            keepLiveLastActive = now
+            audible = true
+            display("极速收音中")
+            playReadyCue()
+            if prefs.showFloatingHud { hint.show("极速收音中", color: .systemGreen) }
+        case .stop:
+            keepLiveGateOpen = false
+            audible = false
+            output.queue.clear()
+            gate = TriggerGate()  // 立刻归零，下一句 0ms 冷却即可再次开口
+            keepLiveLastActive = now
+            display("极速热待命（\(keepLiveIdleLabel)）")
+            if prefs.showFloatingHud { hint.hide() }
+            if guided {
+                disArmAfterJob = true
+                stopKeepLive(autoOff: false)
+            }
+        }
+    }
+
+    private func tick() {
+        let now = uptime()
+        if routeProbeUntil > 0 {
+            guard let id = AudioInventory.target, AudioInventory.safe(id), now < routeProbeUntil else {
+                cancelProbe()
+                notice("通道尚未确认，请检查语音输入法的麦克风选择")
+                return
+            }
+            if AudioInventory.audience(id, scope: prefs.triggerScope) == .active {
+                cancelProbe()
+                display("已确认语音输入法接入专用声卡")
+                hint.show("通道已确认 · 请再按快捷键结束", color: .systemGreen, temporary: true)
+            }
+            return
+        }
+
+        link?.tick(now)
+        guard let output, armed else { return }
+        if let until = releasingAt, now >= until {
+            shutdown(error: "设备未确认收尾，请检查录音状态")
+            return
+        }
+        guard !closing, !keepLiveStopping else { return }
+
+        if guided && pad?.isTerminated != false {
+            deactivate("测试框已关闭")
+            return
+        }
+        if !AudioInventory.safe(output.id) {
+            deactivate("声卡已移除或成为系统默认设备")
+            return
+        }
+
+        // 极速零延迟 / 智能热待命模式：音频流常开，仅控制内存闸门
+        if keepLive {
+            let idleLimit = TimeInterval(prefs.keepLiveIdleMinutes * 60)
+            if prefs.keepLiveIdleMinutes > 0 && keepLiveReady && !keepLiveGateOpen
+                && (now - keepLiveLastActive >= idleLimit)
+            {
+                stopKeepLive(autoOff: true)
+                return
+            }
+            if keepLiveReady && !keepLiveGateOpen && (now - keepLiveLastActive >= 5)
+                && (now - keepLiveStartedAt >= Self.keepLiveMaxContinuousDuration)
+            {
+                stopKeepLive(autoOff: true, customMessage: "连续热待命满 90 分钟，自动清理临时文件并回到待命…")
+                return
+            }
+            guard keepLiveReady else { return }
+            let reading = AudioInventory.audience(output.id, scope: prefs.triggerScope)
+            if reading == .conflict {
+                if keepLiveGateOpen { actKeepLive(.stop, now: now) }
+                return
+            }
+            let allowed = allowedFocus()
+            if lastReading != reading {
+                FieldCheck.report("专用声卡  \(reading)  允许触发  \(allowed)  极速")
+                lastReading = reading
+            }
+            actKeepLive(gate.poll(typelessReading: reading == .active, allowed: allowed, now: now), now: now)
+            return
+        }
+
+        // 按需模式：检测到语音输入法开麦再启停设备
+        if gate.state == .active, let job, job.stage == .pausing {
+            gate.finish()
+            output.close()
+            audible = false
+            display("停止收音，正在确认设备状态…")
+            if prefs.showFloatingHud { hint.show("正在检查录音豆…", color: .systemOrange) }
+            return
+        }
+        guard gate.state != .finishing else { return }
+        let reading = AudioInventory.audience(output.id, scope: prefs.triggerScope)
+        if reading == .conflict {
+            deactivate("其他未允许的应用占用专用声卡")
+            return
+        }
+        let allowed = allowedFocus()
+        if lastReading != reading {
+            FieldCheck.report("专用声卡  \(reading)  允许触发  \(allowed)")
+            lastReading = reading
+        }
+        actOnDemand(gate.poll(typelessReading: reading == .active, allowed: allowed, now: now), now: now)
+        if gate.state == .active, !audible, output.queue.hasRendered {
+            audible = true
+            display("实时收音中")
+            playReadyCue()
+            if prefs.showFloatingHud { hint.show("可以说话", color: .systemGreen) }
+        }
+    }
+
+    private func stopJob(_ reason: String?) {
+        gate.finish()
+        audible = false
+        output?.close()
+        display("正在清理本次录音…")
+        if prefs.showFloatingHud { hint.show("正在结束录音…", color: .labelColor) }
+        job?.stop(uptime(), reason: reason)
+    }
+
+    private func finished(_ result: Finish) {
+        FieldCheck.report("实时解码 \(samples) 样本，峰值 \(peak)，缺帧 \(link?.gaps ?? 0)")
+        let wasKeepLive = keepLive || keepLiveStopping
+        keepLive = false
+        keepLiveGateOpen = false
+        keepLiveReady = false
+        keepLiveStopping = false
+        audible = false
+        output?.close()
+        link?.releaseJob()
+        job = nil
+        gate = TriggerGate()
+
+        var msg: String
+        switch result {
+        case .cancelled:
+            msg = "按需待命"
+        case .kept:
+            link?.markSnapshotDirty()
+            msg =
+                link?.authState == .authenticated
+                ? "按需待命（上次录音已保留在设备）" : "录音已保留 · 回连飞书可能同步"
+            cleanupIssue = nil
+        case .cleaned:
+            msg = wasKeepLive ? "已退出极速模式并清理 · 回到按需待命" : "按需待命"
+            cleanupIssue = nil
+        case .problem(let why):
+            link?.markSnapshotDirty()
+            cleanupIssue = why
+            if closing || link?.ready != true {
+                shutdown(error: why)
+                return
+            }
+            output = nil
+            disArmAfterJob = false
+            setTimer(interval: 0.15)
+            syncVirtualMicVisibility()
+            link?.refreshLibrary()
+            notice(why, alwaysHud: true)
+            return
+        }
+
+        if closing {
+            shutdown(error: cleanupIssue)
+            return
+        }
+        if disArmAfterJob || guided {
+            finishDisarm()
+            return
+        }
+        display(msg)
+        if prefs.showFloatingHud {
+            hint.show(
+                result == .cleaned ? "已核对并清理本次设备录音" : msg,
+                color: result == .kept ? .systemOrange : .labelColor,
+                temporary: true
+            )
+        }
+    }
+
+    private func deactivate(_ reason: String? = nil) {
+        guard !closing else { return }
+        if let reason { cleanupIssue = reason }
+        guard job != nil else {
+            shutdown(error: reason)
+            return
+        }
+        closing = true
+        releasingAt = uptime() + 12
+        if keepLive {
+            stopKeepLive(autoOff: false)
+        } else {
+            stopJob(reason)
+        }
+    }
+
+    private func shutdown(error: String? = nil, noticeMessage: String? = nil) {
+        stopTimer()
+        wifiSessionToken += 1
+        wifiReconnectWork?.cancel()
+        wifiReconnectWork = nil
+        wifiRestoreArmed = false
+        pendingRestoreArmedAfterReconnect = false
+        cleanupWifiState()
+        routeProbeUntil = 0
+        link?.disconnect()
+        link = nil
+        output?.close()
+        output = nil
+        job = nil
+        keepLive = false
+        keepLiveGateOpen = false
+        keepLiveReady = false
+        keepLiveStopping = false
+        disArmAfterJob = false
+        audible = false
+        closing = false
+        releasingAt = nil
+        exportProgress = nil
+        didInitialReady = false
+        gate = TriggerGate()
+        syncVirtualMicVisibility()
+        hint.hide()
+        if let error {
+            cleanupIssue = error
+            notice(error, alwaysHud: true)
+        } else if let noticeMessage {
+            cleanupIssue = nil
+            display(noticeMessage)
+            hint.show(noticeMessage, color: .systemGreen, temporary: true)
+        } else {
+            cleanupIssue = nil
+            display("未连接")
+        }
+        if quitting {
+            DispatchQueue.main.async { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+    }
+
+    @objc private func emergency() {
+        if keepLive {
+            stopKeepLive(autoOff: false)
+        } else {
+            deactivate("已请求紧急停止，请核对设备状态")
+        }
+    }
+
+    @objc private func releaseDevice() {
+        if cleanupIssue != nil, job == nil, link?.authState != .authenticated {
+            let alert = NSAlert()
+            alert.messageText = "确认释放录音豆？"
+            alert.informativeText = "可能仍有录音保存在设备上。若设备仍绑定手机飞书，重连后可能自动同步，请先确认录音状态。"
+            alert.addButton(withTitle: "保持连接")
+            alert.addButton(withTitle: "释放蓝牙")
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        deactivate()
+    }
+
+    @objc private func sleeping() {
+        if link != nil {
+            deactivate("系统休眠，已自动收尾并断开")
+        } else if routeProbeUntil > 0 {
+            cancelProbe()
+        }
+    }
+    @objc private func quit() { NSApp.terminate(nil) }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if job != nil {
+            quitting = true
+            deactivate()
+            return .terminateLater
+        }
+        shutdown()
+        return .terminateNow
+    }
+}
