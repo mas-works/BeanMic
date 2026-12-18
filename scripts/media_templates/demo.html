@@ -8,7 +8,7 @@
 body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font:500 36px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;color:#131e30;background:#e3f1ff}
 p,h1{margin:0}
 .wall{position:absolute;inset:0;width:100%;height:100%}
-nav,nav div,.title,.device,.foot,.badge,.tools,.key,.track,.option,#caption{display:flex;align-items:center}
+nav,nav div,.title,.badge,.tools,.key,.track,.option,#caption{display:flex;align-items:center}
 nav{position:relative;background:#ffffffb3;box-shadow:0 1px 0 #2a4b781c;height:76px;padding:0 47px 0 32px;gap:40px;font-size:32px;color:#111d30}
 nav img{width:72px;margin-right:-28px}
 nav strong{font-size:35px;letter-spacing:-1px}
@@ -25,16 +25,36 @@ nav time{width:79px;text-align:right;font-variant-numeric:tabular-nums}
 .lights b:nth-child(2){background:#ffbf2f}.lights b:last-child{background:#28c941}
 .lights{position:absolute;left:36px;gap:14px}
 .lights b{width:23px;height:23px}
-.device{background:#fbfcfe;position:relative;margin:0 48px 18px;height:149px;border-radius:23px;gap:31px;padding:0 37px;color:#47576b;font-size:42px;font-weight:600;border:2px solid #dbe2ec;letter-spacing:-.5px}
-.device p{font-size:31px;font-weight:450;letter-spacing:0;margin-top:4px}
-.device.chosen{background:#e8f3ff;border:3px solid #2087fa;color:#055fcc;padding-left:36px}
-.device.chosen p{color:#305e94}
-.device .ok{margin-left:auto;visibility:hidden}
-.device.chosen .ok{visibility:visible}
-#auto{margin-top:45px}
-#virtual{position:absolute;top:312px;left:0;right:0}
-.foot{position:absolute;left:54px;bottom:38px;gap:14px;font-size:33px;color:#495d76}
-.foot.on{color:#007365}
+#typeless{position:absolute;left:94px;right:94px;top:122px;height:750px;border-radius:25px;box-shadow:0 27px 64px -19px #142f5c67,0 0 0 1px #4a5d6c30;overflow:hidden}
+.settings{height:100%;display:flex;background:white;color:#181818;font-size:26px}
+.settings:after{content:"";position:absolute;inset:0;background:#10101080}
+aside{width:324px;background:#f8f8f8;padding:40px 16px}
+aside strong{display:block;padding-left:20px;font-size:32px;margin-bottom:33px;letter-spacing:-1px}
+aside div{height:68px;padding:0 20px;display:flex;align-items:center;gap:15px;color:#444}
+aside svg{width:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+aside .current{background:#e6e6e6;color:#111;border-radius:14px}
+.settings-content{flex:1;padding:22px 62px 0}
+.pref{height:98px;display:flex;align-items:center;justify-content:end}
+.pref:nth-child(2),.pref:nth-child(5){border-top:2px solid #eee}
+.pref span,.selector{padding:13px 23px;border-radius:36px;border:2px solid #ddd}
+.selector{width:344px;height:66px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;color:#474747;font-size:22px}
+.pref:nth-child(5) svg{transform:rotate(90deg)}
+.pref i{display:block;width:60px;border-radius:40px;height:36px;background:#185beb;padding:4px}
+.pref i:after{display:block;content:"";width:28px;height:28px;border-radius:50%;background:white;margin-left:24px}
+.mic-dialog{position:absolute;width:892px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:30px;background:#fff;color:#121212;box-shadow:0 2px 5px #0002,0 12px 38px #0001;text-align:left;text-autospace:no-autospace}
+.mic-heading{position:relative;padding:42px 48px 32px;border-bottom:2px solid #f3f3f3;font-size:36px;line-height:1.35}
+.mic-heading strong{font-weight:700}
+.close{position:absolute;top:36px;right:36px;color:#484848}
+.mic-heading p{margin-top:14px;font-size:28px;line-height:1.54;font-weight:400;color:#4b4b4b}
+.choices{padding:32px 48px 48px}
+.device{display:flex;align-items:center;justify-content:space-between;height:118px;padding:0 32px;white-space:nowrap;font-size:29px;letter-spacing:-.3px;font-weight:650;border:2px solid #e9e9e9;border-radius:20px}
+.device+.device{margin-top:16px}
+.device p{font-size:24px;color:#777;font-weight:400;margin-top:3px;letter-spacing:0}
+.device .recommended{color:#1657ff}
+.device.chosen{border-color:#131313;background:#eaeaea}
+.meter{display:flex;gap:8px;visibility:hidden}
+.chosen .meter{visibility:visible}
+.meter i{width:12px;height:44px;background:#dedede;border-radius:8px}
 #editor,#export{top:206px;height:575px}
 .badge{position:absolute;top:22px;right:28px;gap:10px;padding:8px 21px;border-radius:40px;font-weight:550;font-size:29px;line-height:40px;color:#405167;background:#e6ebf2}
 .badge.live{color:#0065d5;background:#dfedff}
@@ -107,15 +127,46 @@ nav time{width:79px;text-align:right;font-variant-numeric:tabular-nums}
   <span>文件</span><span>编辑</span><span>窗口</span><span>帮助</span>
   <div id="indicator"></div><svg width="49" height="49" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="19.5" height="10" rx="2.6" stroke-width="1.2"/><rect x="2.8" y="8.8" width="14" height="6.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M22.5 10.6v2.8" stroke-width="1.5"/></svg><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><svg width="37" height="37" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="3.5"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/><rect x="3" y="13.5" width="18" height="7" rx="3.5" fill="currentColor"/><circle cx="17" cy="17" r="2" fill="#f1f7ff" stroke="none"/></svg><time>9:41</time>
 </nav>
-<section class="window" id="typeless">
-  <div class="title"><div class="lights"><b></b><b></b><b></b></div>Typeless · 麦克风</div>
-  <div class="device" id="auto">
-    <svg width="69" height="69" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="1.8"/><path d="M1.4 19.5h21.2"/></svg><div>自动检测<p>MacBook Pro 麦克风</p></div><svg class="ok" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>
+<section id="typeless">
+  <div class="settings">
+    <aside>
+      <strong>Typeless</strong>
+      <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-8 14 0"/></svg>账户</div>
+      <div class="current"><svg viewBox="0 0 24 24"><path d="M10 2h4l1 3 3 1 3-.5 2 4-2.5 2.5.5 3 1.5 2-3 3-3-1-2.5 1-1 2H9l-1-3-3-1-2 .5L1 15l2-3-.5-3L1 7l3-3 3 1 2-1Z"/><circle cx="12" cy="12" r="3.5"/></svg>设置</div>
+      <div><svg viewBox="0 0 24 24"><path d="M2 21C25 2 8-5 6 9c-1 7 8 17 13 4q0-5-4 1t7 6"/></svg>个性化</div>
+      <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.5"/></svg>关于</div>
+      <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9c0-4 6-4 6 0 0 2-3 2-3 5m0 3v.5"/></svg>帮助</div>
+    </aside>
+    <div class="settings-content">
+      <div class="pref"><span>选择语言变体</span></div>
+      <div class="pref"><div class="selector"><label id="currentMic"></label><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div></div>
+      <div class="pref"><i></i></div>
+      <div class="pref"><i></i></div>
+      <div class="pref"><div class="selector">系统<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div></div>
+      <div class="pref"><i></i></div>
+      <div class="pref"><i></i></div>
+    </div>
   </div>
-  <div class="device" id="virtual">
-    <svg width="69" height="69" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg><div>Recording Bean Audio 2ch<p>录音豆 · 按需待命</p></div><svg class="ok" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>
+  <div class="mic-dialog">
+    <div class="mic-heading">
+      <strong>麦克风</strong>
+      <svg class="close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      <p>选择能捕捉到您声音的麦克风。如果指示条没有移动，请尝试其他麦克风。</p>
+    </div>
+    <div class="choices">
+      <div class="device" id="auto">
+        <div>自动检测 (MacBook Pro麦克风)<p>使用系统默认麦克风</p></div>
+        <div class="meter"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="device" id="builtIn">
+        <div>MacBook Pro麦克风<p class="recommended">推荐</p></div>
+      </div>
+      <div class="device" id="virtual">
+        <div>Recording Bean Audio 2ch</div>
+        <div class="meter"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
   </div>
-  <div id="status" class="foot"></div>
 </section>
 <section class="window" id="editor">
   <div class="title"><div class="lights"><b></b><b></b><b></b></div>备忘录</div>
@@ -235,24 +286,19 @@ function pointer(t) {
 
 function renderMic(t) {
   const connected = t >= 3.16 && t < 12.54;
-  const reveal = ease(t,3.69,4.07)-ease(t,12.69,13.04);
-  const chosen = t >= 4.03 && t < 12.72;
-  const panel = byId("typeless");
-  panel.style.height = 417+167*reveal+"px";
-  panel.style.top = 295-83*reveal+"px";
+  const chosen = t >= 4.00 && t < 12.64;
+  const reveal = ease(t,3.69,4.04)-ease(t,12.7,13.04);
+  // 列表随设备出现、隐藏而增减一行，选中项使用深色边框和电平条。
+  const row = byId("virtual");
+  row.parentElement.style.height = 332+134*reveal+"px";
+  show("virtual",ease(reveal,.69,1), 16*(1-reveal));
   byId("auto").classList.toggle("chosen", !chosen);
-  byId("virtual").classList.toggle("chosen", chosen);
-  // 先为新设备腾出空间，避免列表移动时与底部提示交叠。
-  const row = ease(t,3.92,4.15)-ease(t,12.57,12.81);
-  show("virtual", row, (1-row)*16);
-  show("status", 1-ease(t,3.12,3.19)+ease(t,4.03,4.18)-ease(t,12.36,12.53)+ease(t,12.96,13.1));
-  // 断开操作与麦克风列表并排展示，收起菜单后回到画面中央。
-  const split = ease(t,11.68,11.87)-ease(t,12.65,13.02);
-  panel.style.transform += ` translateX(${-371*split}px) scale(${1-.155*split})`;
-  byId("status").classList.toggle("on", chosen);
-  byId("status").innerHTML = chosen
-    ? icon("circle")+"已连接录音豆 · 虚拟声卡已显示"
-    : icon("slash")+"未连接录音豆 · 虚拟声卡已隐藏";
+  row.classList.toggle("chosen", chosen);
+  byId("currentMic").textContent = chosen ? "Recording Bean Audio 2ch" : "自动检测";
+  // 将弹窗移到菜单左侧，保留完整的设备名称。
+  const slide = ease(t,2.17,2.5)-ease(t,3.8,4.16)+ease(t,11.6,11.9)-ease(t,12.67,13.04);
+  const dialog = document.querySelector(".mic-dialog");
+  dialog.style.transform = `translate(-50%,-50%) translateX(${-239*slide}px) scale(${1-.07*slide})`;
   const menu = ease(t,2.5,2.62)-ease(t,3.67,3.8);
   show("connection",menu,-12*(1-menu));
   byId("connecting").textContent = connected ? "已连接 · 05.00 · 电量 约 80%" : "未连接";

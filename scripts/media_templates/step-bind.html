@@ -30,9 +30,8 @@ p strong{font-weight:600;color:#172942}
 .sync{color:#007a68;font-size:19px;margin-top:8px}
 .unbind,.ready{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(#fff,#f8faff);box-shadow:0 7px 18px #253b6524,0 1px 4px #2133561a;border:1px solid #fff;border-radius:16px;height:61px}
 .unbind{top:127px;color:#d82e39;width:243px;font-weight:600}
-.device{width:296px;position:absolute;left:53px;top:9px}
-.timer{position:absolute;top:53px;right:21px;color:#0569db;font-size:22px;font-weight:600}
-.timer:after{content:"";position:absolute;top:37px;left:38px;height:21px;width:2px;background:#147ef4}
+.device{width:304px;position:absolute;left:34px;top:0}
+.timer{position:absolute;top:185px;left:233px;color:#0569db;font-size:22px;font-weight:600}
 .screen{width:303px;height:200px;margin-top:-4px;border:8px solid #141923;border-radius:16px 16px 6px 6px;background:radial-gradient(ellipse at 8% 85%,#cdf6fe,transparent 58%),linear-gradient(135deg,#daf3ff,#96bbff 52%,#5865db);position:relative;box-shadow:0 0 0 2px #a4acb6,0 15px 22px -12px #10223d42}
 .screen:after{content:"";position:absolute;left:-42px;right:-42px;bottom:-17px;height:12px;background:linear-gradient(#f6f6f7,#afb4bf 53%,#68717f);border-radius:2px 2px 14px 14px}
 .bar{height:27px;background:#ffffffbf;display:flex;align-items:center;justify-content:end;gap:11px;padding-right:12px}
@@ -53,81 +52,118 @@ p strong{font-weight:600;color:#172942}
   <section class="glass">
     <h2><b>02</b>入盒后按键确认</h2>
     <div class="art">
-      <svg class="device" viewBox="0 0 600 540" xmlns="http://www.w3.org/2000/svg" aria-label="磁吸录音头和充电盒">
+      <svg class="device" viewBox="-5 -18 1030 920" xmlns="http://www.w3.org/2000/svg" aria-label="录音头入盒方向和充电口旁的按键">
   <defs>
-    <linearGradient id="body" x2=".75" y2="1">
-      <stop stop-color="#69727e"/><stop offset=".4" stop-color="#393f49"/>
-      <stop offset=".82" stop-color="#20252d"/><stop offset="1" stop-color="#171e25"/>
+    <linearGradient id="pearl" x1="0" y1=".36" x2="1" y2=".68">
+      <stop stop-color="#fff"/><stop offset=".24" stop-color="#f2f3f5"/>
+      <stop offset=".71" stop-color="#e4e6e9"/><stop offset="1" stop-color="#c7cdd6"/>
     </linearGradient>
-    <linearGradient id="rim" x1=".14" x2=".89" y2=".87">
-      <stop stop-color="#f3f5fc"/><stop offset=".18" stop-color="#8d95a0"/>
-      <stop offset=".3" stop-color="#383c44"/><stop offset=".55" stop-color="#8c97a4"/>
-      <stop offset=".63" stop-color="#eeeef6"/><stop offset=".8" stop-color="#727b8b"/><stop offset="1" stop-color="#272e36"/>
+    <linearGradient id="edge" y1=".7" x2="1" y2=".38">
+      <stop stop-color="#c2c7d3"/><stop offset=".12" stop-color="#969caa"/>
+      <stop offset=".42" stop-color="#6b7384"/><stop offset=".58" stop-color="#444c5d"/>
+      <stop offset=".71" stop-color="#687081"/><stop offset=".94" stop-color="#a5adbc"/><stop offset="1" stop-color="#d6dbe2"/>
     </linearGradient>
-    <linearGradient id="side">
-      <stop stop-color="#262d35"/><stop offset=".09" stop-color="#515966"/>
-      <stop offset=".21" stop-color="#2c343c"/><stop offset=".42" stop-color="#171b21"/>
-      <stop offset=".7" stop-color="#11151d"/><stop offset=".91" stop-color="#080a0d"/><stop offset="1" stop-color="#232730"/>
+    <linearGradient id="bottom">
+      <stop stop-color="#bdc4d0"/><stop offset=".14" stop-color="#737a88"/>
+      <stop offset=".32" stop-color="#949aa4"/><stop offset=".68" stop-color="#777e8b"/><stop offset="1" stop-color="#424858"/>
     </linearGradient>
-    <radialGradient id="inner" cx=".37" cy=".89" r=".92">
-      <stop stop-color="#545e69"/><stop offset=".81" stop-color="#20252e"/><stop offset="1" stop-color="#080a10"/>
+    <linearGradient id="collar" x1=".11" y1=".7" x2=".91" y2=".12">
+      <stop stop-color="#d6d9df"/><stop offset=".25" stop-color="#969daa"/><stop offset=".72" stop-color="#626875"/><stop offset="1" stop-color="#9ca3b4"/>
+    </linearGradient>
+    <radialGradient id="well" cx=".65" cy=".76" r=".76">
+      <stop stop-color="#f6f7f8"/><stop offset=".51" stop-color="#c2c7d1"/><stop offset=".84" stop-color="#828997"/><stop offset="1" stop-color="#525968"/>
     </radialGradient>
-    <radialGradient id="gold" cx=".3" cy=".25" r=".78">
-      <stop stop-color="#fff7d0"/><stop offset=".5" stop-color="#f0c679"/><stop offset="1" stop-color="#a57237"/>
+    <linearGradient id="button" x1=".4" y1="0" x2=".6" y2="1">
+      <stop stop-color="#e2e6eb"/><stop offset=".18" stop-color="#a6abb5"/><stop offset=".72" stop-color="#808591"/><stop offset="1" stop-color="#656b7a"/>
+    </linearGradient>
+    <radialGradient id="ceramic" cx=".39" cy=".14" r=".9">
+      <stop stop-color="#f9fafc"/><stop offset=".42" stop-color="#e3e6ea"/>
+      <stop offset=".82" stop-color="#bcc3cd"/><stop offset=".95" stop-color="#a6adb9"/><stop offset="1" stop-color="#e3e6ea"/>
     </radialGradient>
-    <pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse">
-      <circle cx="1.7" cy="1.7" r="1.36" fill="#07090e"/>
+    <linearGradient id="coin" x1="0" y1=".3" x2="1" y2=".5">
+      <stop stop-color="#f4f6f9"/><stop offset=".16" stop-color="#a2a8b4"/>
+      <stop offset=".45" stop-color="#474e5b"/><stop offset=".69" stop-color="#727b8b"/><stop offset=".92" stop-color="#a7afc0"/><stop offset="1" stop-color="#72788a"/>
+    </linearGradient>
+    <linearGradient id="strap">
+      <stop stop-color="#e3e5eb"/><stop offset=".68" stop-color="#c8cdd6"/><stop offset="1" stop-color="#788194"/>
+    </linearGradient>
+    <pattern id="fabric" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <path stroke="#374152" opacity=".24" d="M0 0V4"/>
     </pattern>
-    <filter id="soft" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>
-    <filter id="light" x="-150%" y="-200%" width="400%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
-    <path id="case" d="M-129-133H129A133 133 0 0 1 129 133H-129A133 133 0 0 1-129-133Z"/>
-    <circle id="pin" r="6.2" fill="url(#gold)" stroke="#1c1d22" stroke-width="2"/>
+    <pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <circle cx="2.5" cy="2.5" r="1.55" fill="#15191f"/>
+    </pattern>
+    <g id="grille">
+      <rect width="38" height="14" rx="7" fill="#626a74" stroke="#fff" stroke-opacity=".38" stroke-width="2"/>
+      <rect y="2" width="38" height="12" rx="6" fill="#a7afba"/>
+      <rect y="2" width="38" height="12" rx="6" fill="url(#mesh)"/>
+    </g>
+    <g id="lamp">
+      <circle r="8" fill="#fcab41" opacity=".52" filter="url(#halo)"/>
+      <circle r="3.8" fill="#ffc056" stroke="#cc8b30"/>
+    </g>
+    <g id="mark" fill="currentColor">
+      <path fill-rule="evenodd" d="M0 -18C-11 -18 -21 -11 -21 2C-21 14 -12 22 0 22C12 22 21 13 21 2V-28H10V-15Q5 -18 0 -18ZM0 -7A9 9 0 1 0 0 11A9 9 0 1 0 0 -7Z"/>
+      <path d="M10 -45H31L24 -34H10Z"/>
+    </g>
+    <filter id="blur" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="17"/></filter>
+    <filter id="halo" x="-100%" y="-150%" width="300%" height="400%"><feGaussianBlur stdDeviation="4"/></filter>
   </defs>
-  <!-- 充电盒的侧壁、抛光边缘和触点 -->
-  <g transform="translate(300 302) scale(1 .72) rotate(-26)">
-    <use href="#case" fill="#17315a" opacity=".25" transform="translate(-15 106)" filter="url(#soft)"/>
-    <use href="#case" fill="#172435" opacity=".45" transform="translate(-32 86) scale(.96)" filter="url(#soft)"/>
-    <path d="M-262 0L-300 78A133 133 0 0 0-167 211H91A133 133 0 0 0 210 138L248 60Z" fill="url(#side)"/>
-    <use href="#case" transform="translate(-36 74)" fill="url(#side)"/>
-    <use href="#case" transform="translate(-17 35)" fill="url(#side)" stroke="#06080d" stroke-width="2.4"/>
-    <use href="#case" transform="translate(-3 6)" fill="url(#side)" stroke="#0e1117" stroke-width="3"/>
-    <use href="#case" fill="url(#body)" stroke="url(#rim)" stroke-width="3"/>
-    <use href="#case" transform="scale(.988 .98)" stroke="#aab4c2" stroke-opacity=".29" fill="none"/>
-    <g transform="translate(-128)">
-      <circle r="113" fill="url(#inner)" stroke="url(#rim)" stroke-width="2.8"/>
-      <circle cy="7" r="95" stroke="#0c0e13" stroke-width="1" fill="url(#body)"/>
-      <circle cy="7" r="93" fill="url(#inner)"/>
-      <rect x="-44" y="-5" width="88" height="24" rx="12" fill="#12141a"/>
-      <use href="#pin" x="-29" y="7"/><use href="#pin" x="-10" y="7"/>
-      <use href="#pin" x="10" y="7"/><use href="#pin" x="29" y="7"/>
-    </g>
-    <rect x="49" y="-5" width="71" height="9" rx="4" fill="#171b21" stroke="#606975" stroke-width="1.2"/>
-    <path d="M55 0H96" stroke="#dbffff" stroke-linecap="round" stroke-width="3"/>
-    <circle cx="184" r="37" fill="#11161e" stroke="url(#rim)" stroke-width="2.4"/>
-    <circle cx="184" cy="-1" r="33" fill="url(#body)" stroke="#060911"/>
-    <circle cx="184" r="9" fill="#f85e4c"/>
+  <!-- 充电盒底边的指示灯、USB-C 口与实体键 -->
+  <ellipse cx="311" cy="823" rx="245" ry="24" transform="rotate(3 311 823)" fill="#13243c" opacity=".28" filter="url(#blur)"/>
+  <path d="M44 747L72 794Q86 818 131 823L382 842C466 846 519 812 559 741L693 445Q728 358 657 352L462 336Z" fill="url(#edge)" stroke="#8893a4" stroke-width="2"/>
+  <path d="M44 747Q52 775 119 779L373 792Q435 792 481 754C461 818 440 843 382 842L131 824Q85 821 72 794Z" fill="url(#bottom)"/>
+  <g transform="translate(134 805) matrix(1 .064 .48 .92 0 0)">
+    <g fill="#292f38"><circle r="3.3"/><circle cx="15" r="3.3"/><circle cx="30" r="3.3"/></g>
+    <rect x="80" y="-10" width="68" height="20" rx="9" stroke="#a6aab4" stroke-width="2" fill="#11151d"/>
+    <rect x="83" y="-6" width="63" height="13" rx="6" fill="#282f3a"/>
+    <rect x="91" y="-3.4" width="45" height="4" rx="2" fill="#848b96"/>
+    <rect x="198" y="-10" width="64" height="20" rx="9" fill="#3f454f" stroke="#9ca1aa" stroke-width="1.5"/>
+    <rect x="197" y="-8" width="62" height="18" rx="8" fill="url(#button)"/>
   </g>
-  <!-- 磁吸位置投影和悬起的录音头 -->
-  <path d="M82 182V343M288 182V343" stroke="#3788e9" stroke-width="2" opacity=".55" stroke-dasharray="6 7"/>
-  <g transform="translate(185 139)">
-    <path d="M-111 0V38A111 89 0 0 0 111 38V0Z" fill="url(#side)" stroke="#252a31" stroke-width="1.2"/>
-    <ellipse cy="14" rx="111" ry="89" fill="url(#side)" stroke="#0e1117" stroke-width="2"/>
-    <ellipse rx="111" ry="89" fill="url(#body)" stroke="url(#rim)" stroke-width="3.5"/>
-    <g transform="scale(1 .8) rotate(-26)">
-      <circle r="105" fill="url(#mesh)" stroke="#0f1318" stroke-width="2"/>
-      <circle r="90" fill="#0b1019" stroke="url(#rim)" stroke-width="1.4"/>
-      <circle r="86" fill="url(#body)" stroke="#606872" stroke-width="1.4"/>
-      <path d="M-23 0H23" stroke="#ff3e27" stroke-width="9" stroke-linecap="round" filter="url(#light)"/>
-      <path d="M-23 0H23" stroke="#ff6755" stroke-width="5" stroke-linecap="round"/>
+  <!-- 右上角开放式收纳槽 -->
+  <path d="M560 300L589 351C669 336 726 387 680 475L663 508L634 450L451 492L364 359Z" fill="url(#collar)"/>
+  <path d="M587 350C669 338 725 389 687 459L663 508L639 446Q570 533 452 501L429 389Z" fill="url(#well)"/>
+  <clipPath id="seat"><path d="M420 325H719L666 502L639 446L540 549L423 481Z"/></clipPath>
+  <g clip-path="url(#seat)">
+    <ellipse cx="579" cy="446" rx="94" ry="55" transform="rotate(-30 579 446)" fill="none" stroke="#f6f7fb" stroke-opacity=".38" stroke-width="3"/>
+    <ellipse cx="578" cy="443" rx="94" ry="55" transform="rotate(-30 578 443)" fill="none" stroke="#313a4c" stroke-opacity=".32" stroke-width="2"/>
+  </g>
+  <path d="M560 300L586 351Q480 390 457 494L398 439L433 341Z" fill="url(#collar)"/>
+  <path d="M560 300C505 320 452 385 449 438C445 518 565 522 639 446L531 690C496 763 449 799 366 794L123 781C39 777 17 742 56 664L198 398C236 331 270 300 369 298Z" fill="url(#pearl)" stroke="#cdd3dc" stroke-width="2"/>
+  <path d="M55 665L198 398C236 331 270 300 369 298L558 300M449 438C445 518 565 522 639 446M121 779L366 792Q448 797 494 744" stroke="#fff" stroke-width="3" opacity=".74" fill="none"/>
+  <use href="#mark" color="#939ca6" opacity=".43" transform="matrix(1 .04 -.54 .97 346 542)"/>
+  <!-- 银色录音头的挂环、侧键、双拾音孔与指示灯 -->
+  <g transform="translate(0 -21)">
+    <path d="M581 39L628 34Q657 35 645 83L612 136L568 105Z" fill="#535a6a"/>
+    <path id="loop" d="M548 83L566 44Q569 34 583 34L625 34Q649 34 647 69Q638 27 621 61L599 123Z" fill="url(#strap)" stroke="#adb2bf" stroke-width="2"/>
+    <use href="#loop" fill="url(#fabric)"/>
+    <path d="M397 201L434 267C466 331 574 309 620 228Q659 161 602 112L582 85Z" fill="url(#coin)" stroke="#666e7e" stroke-width="1.7"/>
+    <path d="M448 284C515 329 651 226 634 157" stroke="#37425a" fill="none" stroke-width="5" opacity=".34"/>
+    <ellipse cx="495" cy="144" rx="122" ry="69" transform="rotate(-38 495 144)" fill="url(#ceramic)" stroke="#e1e4eb" stroke-width="3"/>
+    <ellipse cx="493" cy="141" rx="116" ry="64" transform="rotate(-38 493 141)" stroke="#fff" fill="none" opacity=".22" stroke-width="3"/>
+    <use href="#grille" transform="translate(503 60) rotate(-4) scale(1 .72)"/>
+    <use href="#lamp" x="515" y="77"/>
+    <use href="#grille" transform="translate(438 195) rotate(3)"/>
+    <g transform="translate(614 182) rotate(-64) skewX(-10)">
+      <rect x="-36" y="-12" width="72" height="23" rx="11" fill="#232b39"/>
+      <rect x="-33" y="-10" width="68" height="21" rx="10" fill="url(#button)"/>
+    </g>
+    <ellipse cx="467" cy="266" rx="3" ry="5" transform="rotate(-40 467 266)" fill="#222937"/>
+    <g transform="translate(545 276) rotate(-24)">
+      <rect x="-31" y="-7" width="63" height="15" rx="6" fill="#181c28"/>
+      <rect x="-29" y="-6" width="59" height="13" rx="6" fill="url(#button)"/>
     </g>
   </g>
-  <g fill="none" stroke="#147ef4" stroke-width="5">
-    <path d="M185 271v46m-16-17 16 17 16-17" stroke-linecap="round" stroke-linejoin="round"/>
-    <ellipse cx="465" cy="244" rx="53" ry="40"/>
-    <ellipse cx="465" cy="244" rx="65" ry="50" opacity=".3"/>
+  <g stroke="#126ee3" stroke-linecap="round" fill="none" stroke-width="8">
+    <path d="M553 311V395M528 369L553 394L578 369"/>
+    <ellipse cx="364" cy="821" rx="57" ry="34" stroke="white" stroke-width="17"/>
+    <path d="M422 825H842Q868 825 868 799V754" stroke="white" stroke-width="16"/>
+    <ellipse cx="364" cy="821" rx="57" ry="34"/>
+    <path d="M422 825H842Q868 825 868 799V754"/>
   </g>
 </svg>
-      <div class="timer">60 秒内轻按</div>
+      <div class="timer">充电盒按键</div>
     </div>
     <p>放回录音头，确认触点接通。<br>在 Mac 点「开始绑定」，<strong>60 秒内</strong><br>轻按一次充电盒按键。</p>
   </section>
