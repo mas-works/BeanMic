@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BeanMic · 菜单栏使用指南</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1600px;position:relative;overflow:hidden;color:#101c30;font:500 26px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 92% 92%,#ddf3f9,transparent 52%),radial-gradient(ellipse at 9% 80%,#e0ebff,transparent 53%),linear-gradient(122deg,#fbfcff,#edf3fc)}
+h1,h2,p{margin:0}
+header,.brand{display:flex;align-items:center}
+header{justify-content:space-between;height:170px;padding:0 68px}
+h1{font-size:59px;letter-spacing:-1.7px;font-weight:700}
+.brand{font-size:36px;letter-spacing:-1.4px;font-weight:700;gap:10px}
+.brand img{width:78px}
+.light{color:#0569db}
+.glass{border:2px solid #fff;background:linear-gradient(137deg,#ffffffed,#ffffffab);box-shadow:0 22px 54px -22px #14376e29,0 3px 8px #13345b06;border-radius:36px}
+body{height:900px}
+.scene{position:absolute;top:170px;left:436px;width:728px;height:652px}
+.wall{position:absolute;width:100%;height:100%;border-radius:26px;opacity:.66}
+.menubar{position:relative;display:flex;align-items:center;gap:23px;height:65px;background:#ffffffb5;border-radius:25px 25px 0 0;padding:0 27px;font-size:28px;box-shadow:0 1px 0 #153b5c1a}
+.menubar strong{margin-right:auto;letter-spacing:-1px}
+.menubar span{display:grid;place-items:center;width:64px;height:52px;border-radius:13px;background:#1b355022}
+.menu{background:linear-gradient(135deg,#fbfcffed,#f3f7ffec);box-shadow:0 24px 54px -10px #172e5540,0 5px 13px #26375414,0 0 0 1px #23385e29;backdrop-filter:blur(24px);border:1px solid white;padding:10px;border-radius:24px;color:#141b28}
+.menu>div{display:flex;align-items:center;position:relative;height:66px;padding:0 22px 0 51px;border-radius:12px;white-space:nowrap}
+.menu .summary{color:#586375}
+.menu hr{margin:10px 16px;border:0;border-top:1px solid #41537138}
+.menu .tick{position:absolute;left:11px}
+.menu .next{margin-left:auto}
+.menu .hot{color:#f4a400;margin-right:9px}
+.menu .hover{background:#0878ed;color:white}
+.menu{position:absolute;top:75px;width:100%;font-size:30px;font-weight:450}
+.guides{width:100%;position:absolute;inset:0}
+aside div{position:absolute;left:68px}
+.right div{left:1220px}
+h2{font-size:32px;line-height:46px;color:#0563c8;display:table;}
+.right strong{display:inline-block;background:#ffffffd4;box-shadow:0 2px 6px #1e395b18;line-height:37px;border-radius:8px;padding:0 9px;margin:3px 0;color:#162c45;font-size:22px}
+p{margin-top:10px;font-size:24px;line-height:1.5;color:#3b4b61}
+strong{font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>菜单栏使用指南</h1><div class="brand"><img src="../../build/media/app-icon-512.png" alt="">BeanMic</div></header>
+<div class="scene">
+  <svg class="wall" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2=".92" y2="1">
+      <stop stop-color="#c0dfff"/><stop offset=".47" stop-color="#e3f4ff"/><stop offset="1" stop-color="#849dfa"/>
+    </linearGradient>
+    <linearGradient id="sea" x1=".9" x2=".27" y2="1">
+      <stop stop-color="#c7faff"/><stop offset=".43" stop-color="#87c2fd"/><stop offset="1" stop-color="#608df5"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".23">
+      <stop stop-color="#effbff"/><stop offset=".55" stop-color="#93d9ff"/><stop offset=".9" stop-color="#507add"/><stop offset="1" stop-color="#7887e8"/>
+    </linearGradient>
+    <linearGradient id="mist" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#cde7ff"/><stop offset=".65" stop-color="#d4f3ff"/><stop offset="1" stop-color="#83c4fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <path d="M0 594C501 416 1078 669 1600 54V900H0Z" fill="url(#sea)"/>
+  <path d="M0 160C283 727 884 896 1600 335V900H0Z" fill="url(#ridge)"/>
+  <path d="M0 398C405 542 455 895 1350 900H0Z" fill="url(#mist)"/>
+  <path d="M430 900C1073 869 1379 632 1600 378V900Z" fill="url(#sea)" opacity=".77"/>
+</svg>
+  <div class="menubar"><strong>BeanMic</strong><span><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/></svg></span><svg width="39" height="39" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="19.5" height="10" rx="2.6" stroke-width="1.2"/><rect x="2.8" y="8.8" width="14" height="6.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M22.5 10.6v2.8" stroke-width="1.5"/></svg><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="3.5"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/><rect x="3" y="13.5" width="18" height="7" rx="3.5" fill="currentColor"/><circle cx="17" cy="17" r="2" fill="#f1f7ff" stroke="none"/></svg><time>9:41</time></div>
+  <div class="menu">
+    <div class="summary">录音豆 · 电量 约 80% · 极速待命（零延迟）</div>
+    <hr>
+    <div><svg class="tick" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>语音输入待命</div>
+    <div><svg class="tick" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg><svg class="hot" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/></svg>极速热待命（空闲 20 分钟自动休眠）</div>
+    <div class="hover">会议录音（3 条）<svg class="next" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div>
+    <div class="">断开蓝牙</div>
+    <hr>
+    <div>设置与更多<svg class="next" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div>
+    <div>退出</div>
+  </div>
+</div>
+<svg class="guides" viewBox="0 0 1600 900" fill="none" stroke="#428ee5" stroke-width="2.5">
+  <path d="M436 289H251M436 376H416C383 376 390 454 350 454H280M436 442H420C372 442 409 656 354 656H255"/>
+  <path d="M1164 508H1170C1204 508 1173 261 1207 261M1164 574H1173C1198 574 1181 494 1207 494M1164 661H1207"/>
+  <g fill="#0a76f1" stroke="white" stroke-width="3">
+    <circle cx="436" cy="289" r="8"/><circle cx="436" cy="376" r="8"/><circle cx="436" cy="442" r="8"/>
+    <circle cx="1164" cy="508" r="8"/><circle cx="1164" cy="574" r="8"/><circle cx="1164" cy="661" r="8"/>
+  </g>
+</svg>
+<aside>
+  <div style="top:266px"><h2>电量与状态</h2><p>电量按 10% 一档显示，<br>闪电表示热待命已就绪。</p></div>
+  <div style="top:431px"><h2>语音输入待命</h2><p>勾选后按原快捷键听写，<br>取消勾选会隐藏声卡。</p></div>
+  <div style="top:633px"><h2>极速热待命</h2><p>说完首句后保持连接，<br>再开口时约 60 ms 响应。<br>默认空闲 20 分钟休眠。</p></div>
+</aside>
+<aside class="right">
+  <div style="top:238px"><h2>会议录音</h2><p>先关闭热待命，再选录音<br><strong>12-18 14:30 · 28分15秒</strong><br>用 Wi-Fi 快传至 Mac，<br>可选上传飞书妙记。</p></div>
+  <div style="top:471px"><h2>断开蓝牙</h2><p>结束连接，输入法退回<br>电脑麦或有线耳机麦。</p></div>
+  <div style="top:638px"><h2>设置与更多</h2><p>调整触发范围、自动隐藏<br>虚拟声卡、听写后清理和<br>开机自启，也可解绑本机。</p></div>
+</aside>
+</body>
+</html>

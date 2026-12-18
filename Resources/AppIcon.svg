@@ -1,0 +1,61 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <path id="base" d="M512 100H390C283 100 222 108 170 158C118 208 100 262 100 390V634C100 762 118 816 170 866C222 916 283 924 390 924H634C741 924 802 916 854 866C906 816 924 762 924 634V390C924 262 906 208 854 158C802 108 741 100 634 100Z"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.36" y2="1">
+      <stop offset="0.000" stop-color="#ffffff"/>
+      <stop offset="0.333" stop-color="#f6f8fb"/>
+      <stop offset="0.667" stop-color="#e0e6ee"/>
+      <stop offset="1.000" stop-color="#cbd2dc"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0.36" y2="1">
+      <stop offset="0.000" stop-color="#cdfff7"/>
+      <stop offset="0.250" stop-color="#52ffdb"/>
+      <stop offset="0.500" stop-color="#16dfde"/>
+      <stop offset="0.750" stop-color="#0594ff"/>
+      <stop offset="1.000" stop-color="#3055ff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0.1" y1="0" x2="0.93" y2="0.83">
+      <stop offset="0.000" stop-color="#fcffff"/>
+      <stop offset="0.167" stop-color="#8796ab"/>
+      <stop offset="0.333" stop-color="#333b4c"/>
+      <stop offset="0.500" stop-color="#d6dcea"/>
+      <stop offset="0.667" stop-color="#f5f7ff"/>
+      <stop offset="0.833" stop-color="#525c6e"/>
+      <stop offset="1.000" stop-color="#b7c3d3"/>
+    </linearGradient>
+    <linearGradient id="disk" x1="0" y1="0" x2="0.36" y2="1">
+      <stop offset="0.000" stop-color="#454f61"/>
+      <stop offset="0.333" stop-color="#242d3c"/>
+      <stop offset="0.667" stop-color="#131e2c"/>
+      <stop offset="1.000" stop-color="#070911"/>
+    </linearGradient>
+    <filter id="cast" x="-60%" y="-60%" width="220%" height="240%">
+      <feDropShadow dx="0" dy="21" stdDeviation="23" flood-color="#0a192e" flood-opacity=".44"/>
+    </filter>
+    <filter id="occlusion" x="-60%" y="-60%" width="220%" height="240%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#041645" flood-opacity=".5"/>
+    </filter>
+    <filter id="ambient" x="-60%" y="-60%" width="220%" height="240%">
+      <feDropShadow dx="0" dy="11" stdDeviation="12" flood-color="#091530" flood-opacity=".2"/>
+    </filter>
+    <radialGradient id="light" cx=".14" cy=".03" r="1">
+      <stop stop-color="white" stop-opacity=".5"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <use href="#base" fill="url(#bg)" filter="url(#ambient)"/>
+  <use href="#base" fill="none" stroke="white" stroke-width="5" stroke-opacity=".23"/>
+  <g filter="url(#cast)">
+    <g filter="url(#occlusion)">
+      <circle cx="512" cy="516" r="310" fill="url(#rim)" stroke="#6a7b8d" stroke-width="4"/>
+      <circle cx="512" cy="510" r="296" fill="#080d15" stroke="#d8e1ea" stroke-width="3"/>
+      <circle cx="512" cy="510" r="280" fill="url(#disk)" stroke="url(#rim)" stroke-width="4"/>
+      <path d="M272 496a241 241 0 0 1 480 0" fill="none" stroke="url(#light)" opacity=".24" stroke-width="3"/>
+    </g>
+  </g>
+  <circle cx="512" cy="310" r="15" fill="#ff6444" stroke="#feaa79" stroke-width="3"/>
+  <g fill="none" stroke="url(#face)" stroke-linecap="round" stroke-width="44">
+    <path d="M325 492V542 M415 438V596 M508 370V589C508 641 546 674 597 674C658 674 700 619 700 552C700 488 661 449 609 449Q588 449 578 456"/>
+  </g>
+</svg>

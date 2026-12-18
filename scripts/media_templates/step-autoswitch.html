@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BeanMic · 麦克风自动切换</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1600px;position:relative;overflow:hidden;color:#101c30;font:500 26px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 92% 92%,#ddf3f9,transparent 52%),radial-gradient(ellipse at 9% 80%,#e0ebff,transparent 53%),linear-gradient(122deg,#fbfcff,#edf3fc)}
+h1,h2,p{margin:0}
+header,.brand{display:flex;align-items:center}
+header{justify-content:space-between;height:170px;padding:0 68px}
+h1{font-size:59px;letter-spacing:-1.7px;font-weight:700}
+.brand{font-size:36px;letter-spacing:-1.4px;font-weight:700;gap:10px}
+.brand img{width:78px}
+.light{color:#0569db}
+.glass{border:2px solid #fff;background:linear-gradient(137deg,#ffffffed,#ffffffab);box-shadow:0 22px 54px -22px #14376e29,0 3px 8px #13345b06;border-radius:36px}
+body{height:760px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:0 64px}
+section{text-align:center;padding:30px 30px 0}
+h2{font-size:35px;margin-bottom:26px;line-height:44px}
+.off{--accent:#48576c;--surface:#edf1f6;--tint:#cfd8e4}
+.on{--accent:#006be4;--surface:#e6f3ff;--tint:#6eaef9}
+.preview{position:relative;height:308px;background:radial-gradient(ellipse at 8% 85%,#e8eff8,transparent 58%),linear-gradient(135deg,#dbe3ef,#bfcde1 52%,#97abc3);border-radius:21px;overflow:hidden;border:1px solid #1c3b5c15}
+.on .preview{background:radial-gradient(ellipse at 8% 85%,#cdf6fe,transparent 58%),linear-gradient(135deg,#daf3ff,#96bbff 52%,#5865db)}
+.menubar,.toolbar,.info,.selected,footer{display:flex;align-items:center;justify-content:center}
+.menubar{height:53px;gap:20px;padding:0 24px;background:#ffffffb3;font-size:23px}
+.menubar strong{margin-right:auto;font-weight:600}
+.menubar span{display:grid;place-items:center;height:43px;width:53px;background:#ffffffc9;box-shadow:0 2px 6px #103d7615;border-radius:10px;color:var(--accent)}
+.window{position:absolute;left:55px;right:55px;top:86px;background:#fbfcfffa;box-shadow:0 15px 32px -9px #1c385d52,0 0 0 1px #30456721;border:1px solid #fff;border-radius:20px;padding:0 20px 20px}
+.toolbar{font-size:25px;font-weight:600;height:67px}
+.lights{display:flex;gap:10px;align-items:center}
+.lights b{height:18px;width:18px;border-radius:100%;background:#ff6059;box-shadow:inset 0 0 0 1px #a7653c32}
+.lights b:nth-child(2){background:#ffbf2f}.lights b:last-child{background:#28c941}
+.lights{position:absolute;left:24px}
+.lights b{width:16px;height:16px}
+.selected{background:var(--surface);border:1.5px solid var(--tint);border-radius:14px;gap:18px;height:106px;padding:0 22px;color:var(--accent);text-align:left;font-size:27px;font-weight:600}
+.selected div{margin-right:auto;color:#162239;white-space:nowrap}
+.selected p{margin-top:2px;font-size:22px;font-weight:500;color:#465970}
+.info{height:91px;gap:11px;color:var(--accent);font-size:26px;font-weight:600}
+.on h2{color:#0569db}
+footer{margin-top:37px;gap:13px;color:#344c69;font-size:25px}
+footer svg{color:#057e80}
+</style>
+</head>
+<body>
+<header><h1>麦克风<span class="light">自动切换</span></h1><div class="brand"><img src="../../build/media/app-icon-512.png" alt="">BeanMic</div></header>
+<main>
+  <section class="glass off">
+    <h2>未连接、暂停待命或退出</h2>
+    <div class="preview">
+      <div class="menubar"><strong>Typeless</strong><span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M9 5a3 3 0 0 1 6 0v7m-6-3v3a3 3 0 0 0 5 2m-9-3a7 7 0 0 0 12 5m2-5-.4 2M12 18v4m-3 0h6"/></svg></span><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="19.5" height="10" rx="2.6" stroke-width="1.2"/><rect x="2.8" y="8.8" width="14" height="6.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M22.5 10.6v2.8" stroke-width="1.5"/></svg><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="3.5"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/><rect x="3" y="13.5" width="18" height="7" rx="3.5" fill="currentColor"/><circle cx="17" cy="17" r="2" fill="#f1f7ff" stroke="none"/></svg></div>
+      <div class="window">
+        <div class="toolbar"><div class="lights"><b></b><b></b><b></b></div>麦克风</div>
+        <div class="selected"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="1.8"/><path d="M1.4 19.5h21.2"/></svg><div>自动检测<p>MacBook Pro 麦克风 / 有线耳机麦</p></div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg></div>
+      </div>
+    </div>
+    <div class="info"><svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M9 5a3 3 0 0 1 6 0v7m-6-3v3a3 3 0 0 0 5 2m-9-3a7 7 0 0 0 12 5m2-5-.4 2M12 18v4m-3 0h6"/></svg>虚拟声卡自动隐藏<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>使用电脑麦或耳机麦</div>
+  </section>
+  <section class="glass on">
+    <h2>连接录音豆并待命</h2>
+    <div class="preview">
+      <div class="menubar"><strong>Typeless</strong><span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg></span><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="19.5" height="10" rx="2.6" stroke-width="1.2"/><rect x="2.8" y="8.8" width="14" height="6.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M22.5 10.6v2.8" stroke-width="1.5"/></svg><svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="3.5"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/><rect x="3" y="13.5" width="18" height="7" rx="3.5" fill="currentColor"/><circle cx="17" cy="17" r="2" fill="#f1f7ff" stroke="none"/></svg></div>
+      <div class="window">
+        <div class="toolbar"><div class="lights"><b></b><b></b><b></b></div>麦克风</div>
+        <div class="selected"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg><div>Recording Bean Audio 2ch<p>录音豆 · 实时语音输入</p></div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg></div>
+      </div>
+    </div>
+    <div class="info"><svg width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg>虚拟声卡自动显示<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>切回录音豆</div>
+  </section>
+</main>
+<footer><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6.5-6.5"/></svg>首次在输入法中选一次虚拟声卡即可，macOS 默认输入输出保持不变。</footer>
+</body>
+</html>

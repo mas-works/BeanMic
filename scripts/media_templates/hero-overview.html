@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BeanMic · 一豆两用</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1600px;position:relative;overflow:hidden;color:#101c30;font:500 26px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 92% 92%,#ddf3f9,transparent 52%),radial-gradient(ellipse at 9% 80%,#e0ebff,transparent 53%),linear-gradient(122deg,#fbfcff,#edf3fc)}
+h1,h2,p{margin:0}
+header,.brand{display:flex;align-items:center}
+header{justify-content:space-between;height:170px;padding:0 68px}
+h1{font-size:59px;letter-spacing:-1.7px;font-weight:700}
+.brand{font-size:36px;letter-spacing:-1.4px;font-weight:700;gap:10px}
+.brand img{width:78px}
+.light{color:#0569db}
+.glass{border:2px solid #fff;background:linear-gradient(137deg,#ffffffed,#ffffffab);box-shadow:0 22px 54px -22px #14376e29,0 3px 8px #13345b06;border-radius:36px}
+body{height:900px}
+body{background:radial-gradient(ellipse at 18% 89%,#ccdffc,transparent 49%),radial-gradient(ellipse at 85% 0,#dcecff,transparent 60%),linear-gradient(150deg,#fff 4%,#f2f7ff 49%,#d7f4f1)}
+main{position:absolute;left:79px;top:70px}
+.brand{font-size:49px;gap:15px;margin-left:-12px}
+.brand img{width:108px}
+h1{font-size:99px;line-height:1.15;margin:25px 0 14px;letter-spacing:-3px}
+h1 span{color:#086be3;background:linear-gradient(110deg,#175edb,#039fbb);background-clip:text;-webkit-text-fill-color:transparent}
+main p{font-size:29px;color:#425875}
+.device{position:absolute;top:309px;left:-42px;width:535px}
+.branch{position:absolute;left:477px;top:223px;width:181px;overflow:visible}
+article{position:absolute;inset:58px 55px 58px 644px;display:flex;flex-direction:column;gap:32px}
+section{flex:1;padding:34px 20px 24px}
+.blue{--accent:#086ae5;--faint:#e8f2ff;--line:#8abafa}
+.green{--accent:#008784;--faint:#def7f2;--line:#69c9be}
+h2{font-size:40px;line-height:1.3;letter-spacing:-1px;margin:0 20px;display:flex;align-items:center;justify-content:space-between}
+small{border-radius:32px;padding:9px 20px;background:var(--faint);color:var(--accent);font-size:24px;font-weight:600;letter-spacing:0;display:flex;align-items:center;gap:8px}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);margin-top:39px}
+.node{text-align:center;position:relative}
+.node svg{display:block;margin:0 auto 15px;color:var(--accent);stroke-width:1.65}
+.node:not(:last-child):before,.node:not(:last-child):after{content:"";position:absolute;top:27px;left:76%;width:48%;height:2px;background:var(--line)}
+.node:not(:last-child):after{width:11px;height:11px;left:calc(124% - 12px);top:21.5px;background:none;border-top:2px solid var(--line);border-right:2px solid var(--line);transform:rotate(45deg)}
+strong{font-size:28px;font-weight:650;letter-spacing:-.4px}
+.node p{font-size:23px;line-height:1.48;margin-top:7px;color:#46576d}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="../../build/media/app-icon-512.png" alt="">BeanMic</div>
+  <h1>一豆<span>两用</span></h1>
+  <p>适配安克 AI 录音豆 · D3200</p>
+  <svg class="device" viewBox="0 0 600 540" xmlns="http://www.w3.org/2000/svg" aria-label="磁吸录音头和充电盒">
+  <defs>
+    <linearGradient id="body" x2=".75" y2="1">
+      <stop stop-color="#69727e"/><stop offset=".4" stop-color="#393f49"/>
+      <stop offset=".82" stop-color="#20252d"/><stop offset="1" stop-color="#171e25"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".14" x2=".89" y2=".87">
+      <stop stop-color="#f3f5fc"/><stop offset=".18" stop-color="#8d95a0"/>
+      <stop offset=".3" stop-color="#383c44"/><stop offset=".55" stop-color="#8c97a4"/>
+      <stop offset=".63" stop-color="#eeeef6"/><stop offset=".8" stop-color="#727b8b"/><stop offset="1" stop-color="#272e36"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#262d35"/><stop offset=".09" stop-color="#515966"/>
+      <stop offset=".21" stop-color="#2c343c"/><stop offset=".42" stop-color="#171b21"/>
+      <stop offset=".7" stop-color="#11151d"/><stop offset=".91" stop-color="#080a0d"/><stop offset="1" stop-color="#232730"/>
+    </linearGradient>
+    <radialGradient id="inner" cx=".37" cy=".89" r=".92">
+      <stop stop-color="#545e69"/><stop offset=".81" stop-color="#20252e"/><stop offset="1" stop-color="#080a10"/>
+    </radialGradient>
+    <radialGradient id="gold" cx=".3" cy=".25" r=".78">
+      <stop stop-color="#fff7d0"/><stop offset=".5" stop-color="#f0c679"/><stop offset="1" stop-color="#a57237"/>
+    </radialGradient>
+    <pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1.7" cy="1.7" r="1.36" fill="#07090e"/>
+    </pattern>
+    <filter id="soft" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="light" x="-150%" y="-200%" width="400%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="case" d="M-129-133H129A133 133 0 0 1 129 133H-129A133 133 0 0 1-129-133Z"/>
+    <circle id="pin" r="6.2" fill="url(#gold)" stroke="#1c1d22" stroke-width="2"/>
+  </defs>
+  <!-- 充电盒的侧壁、抛光边缘和触点 -->
+  <g transform="translate(300 302) scale(1 .72) rotate(-26)">
+    <use href="#case" fill="#17315a" opacity=".25" transform="translate(-15 106)" filter="url(#soft)"/>
+    <use href="#case" fill="#172435" opacity=".45" transform="translate(-32 86) scale(.96)" filter="url(#soft)"/>
+    <path d="M-262 0L-300 78A133 133 0 0 0-167 211H91A133 133 0 0 0 210 138L248 60Z" fill="url(#side)"/>
+    <use href="#case" transform="translate(-36 74)" fill="url(#side)"/>
+    <use href="#case" transform="translate(-17 35)" fill="url(#side)" stroke="#06080d" stroke-width="2.4"/>
+    <use href="#case" transform="translate(-3 6)" fill="url(#side)" stroke="#0e1117" stroke-width="3"/>
+    <use href="#case" fill="url(#body)" stroke="url(#rim)" stroke-width="3"/>
+    <use href="#case" transform="scale(.988 .98)" stroke="#aab4c2" stroke-opacity=".29" fill="none"/>
+    <g transform="translate(-128)">
+      <circle r="113" fill="url(#inner)" stroke="url(#rim)" stroke-width="2.8"/>
+      <circle cy="7" r="95" stroke="#0c0e13" stroke-width="1" fill="url(#body)"/>
+      <circle cy="7" r="93" fill="url(#inner)"/>
+      <rect x="-44" y="-5" width="88" height="24" rx="12" fill="#12141a"/>
+      <use href="#pin" x="-29" y="7"/><use href="#pin" x="-10" y="7"/>
+      <use href="#pin" x="10" y="7"/><use href="#pin" x="29" y="7"/>
+    </g>
+    <rect x="49" y="-5" width="71" height="9" rx="4" fill="#171b21" stroke="#606975" stroke-width="1.2"/>
+    <path d="M55 0H96" stroke="#dbffff" stroke-linecap="round" stroke-width="3"/>
+    <circle cx="184" r="37" fill="#11161e" stroke="url(#rim)" stroke-width="2.4"/>
+    <circle cx="184" cy="-1" r="33" fill="url(#body)" stroke="#060911"/>
+    <circle cx="184" r="9" fill="#f85e4c"/>
+  </g>
+  <!-- 磁吸位置投影和悬起的录音头 -->
+  <path d="M82 182V343M288 182V343" stroke="#3788e9" stroke-width="2" opacity=".55" stroke-dasharray="6 7"/>
+  <g transform="translate(185 139)">
+    <path d="M-111 0V38A111 89 0 0 0 111 38V0Z" fill="url(#side)" stroke="#252a31" stroke-width="1.2"/>
+    <ellipse cy="14" rx="111" ry="89" fill="url(#side)" stroke="#0e1117" stroke-width="2"/>
+    <ellipse rx="111" ry="89" fill="url(#body)" stroke="url(#rim)" stroke-width="3.5"/>
+    <g transform="scale(1 .8) rotate(-26)">
+      <circle r="105" fill="url(#mesh)" stroke="#0f1318" stroke-width="2"/>
+      <circle r="90" fill="#0b1019" stroke="url(#rim)" stroke-width="1.4"/>
+      <circle r="86" fill="url(#body)" stroke="#606872" stroke-width="1.4"/>
+      <path d="M-23 0H23" stroke="#ff3e27" stroke-width="9" stroke-linecap="round" filter="url(#light)"/>
+      <path d="M-23 0H23" stroke="#ff6755" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
+</main>
+<svg class="branch" viewBox="0 0 185 460" fill="none" stroke-width="3">
+  <path d="M2 230H60Q91 230 91 199V34Q91 3 122 3H171" stroke="#80aff9"/>
+  <path d="M2 230H60Q91 230 91 261V426Q91 457 122 457H171" stroke="#67c6c4"/>
+  <path d="M-170 280H-92Q-69 280 -56 256T-18 230H2" stroke="#80aff9"/>
+  <circle cx="-170" cy="280" r="7" stroke="#fff" fill="#3593ec"/>
+</svg>
+<article>
+  <section class="glass blue">
+    <h2>在 Mac 上实时听写<small><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/></svg>热待命响应约 60 ms</small></h2>
+    <div class="flow">
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 13.5 11-7 5.2V1.8l7 5.2L5 18"/></svg><strong>BLE 加密实时流</strong><p>内存中解密并解码<br>AES-CTR · Opus</p></div>
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg><strong>虚拟声卡自动显隐</strong><p>Recording Bean<br>Audio 2ch</p></div>
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4" stroke-width="2.3"/></svg><strong>语音实时上屏</strong><p>Typeless / 豆包输入法<br>结束后自动清理临时录音</p></div>
+    </div>
+  </section>
+  <section class="glass green">
+    <h2>外出开会，离机录音<small><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg>Wi-Fi 快传 10×</small></h2>
+    <div class="flow">
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="5.7" fill="currentColor" stroke="none"/></svg><strong>按实体键录音</strong><p>会议全程独立录音<br>无需连接 Mac</p></div>
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><strong>回到 Mac 快传</strong><p>Wi-Fi SoftAP 热点<br>也可用蓝牙导出</p></div>
+      <div class="node"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 14v2m3-5v8m3-6v4m3-3v2"/></svg><strong>本地无损导出</strong><p>保存为 Ogg Opus<br>可选上传飞书妙记</p></div>
+    </div>
+  </section>
+</article>
+</body>
+</html>

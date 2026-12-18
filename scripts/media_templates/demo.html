@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>BeanMic · 听写与会议录音演示</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font:500 36px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;color:#131e30;background:#e3f1ff}
+p,h1{margin:0}
+.wall{position:absolute;inset:0;width:100%;height:100%}
+nav,nav div,.title,.device,.foot,.badge,.tools,.key,.track,.option,#caption{display:flex;align-items:center}
+nav{position:relative;background:#ffffffb3;box-shadow:0 1px 0 #2a4b781c;height:76px;padding:0 47px 0 32px;gap:40px;font-size:32px;color:#111d30}
+nav img{width:72px;margin-right:-28px}
+nav strong{font-size:35px;letter-spacing:-1px}
+nav time{width:79px;text-align:right;font-variant-numeric:tabular-nums}
+#indicator{margin-left:auto;gap:12px;padding:8px 18px;height:62px;border-radius:15px}
+#indicator.open{background:#3c547227}
+#indicator svg{display:block}
+#indicator.off{color:#4e5c6e}
+#indicator span:empty{display:none}
+.window{position:absolute;left:350px;width:1220px;border-radius:34px;box-shadow:0 36px 85px -20px #17396750,0 8px 20px -8px #253d6420,0 0 0 1px #213c5d40;border:2px solid white;background:linear-gradient(123deg,#fffffffc,#f5f9fff7);overflow:hidden}
+.title{position:relative;height:100px;justify-content:center;font-weight:600;letter-spacing:-.4px;background:#f2f6fa9e;border-bottom:1px solid #ccd5e1}
+.lights{display:flex;gap:10px;align-items:center}
+.lights b{height:18px;width:18px;border-radius:100%;background:#ff6059;box-shadow:inset 0 0 0 1px #a7653c32}
+.lights b:nth-child(2){background:#ffbf2f}.lights b:last-child{background:#28c941}
+.lights{position:absolute;left:36px;gap:14px}
+.lights b{width:23px;height:23px}
+.device{background:#fbfcfe;position:relative;margin:0 48px 18px;height:149px;border-radius:23px;gap:31px;padding:0 37px;color:#47576b;font-size:42px;font-weight:600;border:2px solid #dbe2ec;letter-spacing:-.5px}
+.device p{font-size:31px;font-weight:450;letter-spacing:0;margin-top:4px}
+.device.chosen{background:#e8f3ff;border:3px solid #2087fa;color:#055fcc;padding-left:36px}
+.device.chosen p{color:#305e94}
+.device .ok{margin-left:auto;visibility:hidden}
+.device.chosen .ok{visibility:visible}
+#auto{margin-top:45px}
+#virtual{position:absolute;top:312px;left:0;right:0}
+.foot{position:absolute;left:54px;bottom:38px;gap:14px;font-size:33px;color:#495d76}
+.foot.on{color:#007365}
+#editor,#export{top:206px;height:575px}
+.badge{position:absolute;top:22px;right:28px;gap:10px;padding:8px 21px;border-radius:40px;font-weight:550;font-size:29px;line-height:40px;color:#405167;background:#e6ebf2}
+.badge.live{color:#0065d5;background:#dfedff}
+.badge.hot{color:#915100;background:#ffefcd}
+.badge.success{background:#d7f7ec;color:#00715f}
+#editor h1{font-size:53px;margin:43px 63px 16px;font-weight:650}
+#note{margin:0 63px;white-space:pre;font-size:48px;line-height:1.54}
+#caret{display:inline-block;height:51px;vertical-align:-9px;background:#097bf7;width:4px;border-radius:2px;margin-left:3px}
+.tools{position:absolute;bottom:42px;left:64px;right:64px;gap:30px;height:86px}
+.key{border-radius:20px;gap:20px;background:linear-gradient(white,#edf1f9);font-size:31px;font-weight:600;padding:0 29px;height:80px;box-shadow:0 7px 0 #b1bed0,0 11px 12px #1f396521;border:2px solid #b7c2d2}
+.key.pressed{box-shadow:0 2px 0 #045fbd;transform:translateY(5px);color:white;background:#097af4;border-color:#006ddd}
+#wave{display:flex;align-items:center;justify-content:space-between;height:94px;flex:1}
+#wave b{width:7px;border-radius:6px;background:#b3c3d7}
+#wave.live b{background:linear-gradient(#239ddf,#116efa)}
+#export{height:536px;top:230px}
+.clip{font-size:45px;letter-spacing:-.6px;font-weight:600;margin:52px 62px 47px}
+.track,.option{gap:18px;font-weight:550;margin:0 62px}
+#percent{margin-left:auto;font-variant-numeric:tabular-nums}
+.track{color:#086adb}
+.rail{height:21px;background:#dce5f1;border-radius:20px;margin:20px 62px 44px;overflow:hidden}
+#progress{height:100%;background:linear-gradient(90deg,#1584ef,#06bab8);border-radius:20px}
+.option{font-size:33px;color:#415067}
+.option svg{color:#057ae9}
+.option.done,.option.done svg{color:#007d68}
+#caption{position:absolute;left:50%;transform:translateX(-50%);bottom:69px;justify-content:center;font-size:40px;line-height:1.35;font-weight:550;letter-spacing:.25px;color:white;border-radius:56px;background:#11223cea;box-shadow:0 10px 28px #0f2f5e1f;padding:21px 46px;white-space:nowrap}
+.menu{background:linear-gradient(135deg,#fbfcffed,#f3f7ffec);box-shadow:0 24px 54px -10px #172e5540,0 5px 13px #26375414,0 0 0 1px #23385e29;backdrop-filter:blur(24px);border:1px solid white;padding:10px;border-radius:24px;color:#141b28}
+.menu>div{display:flex;align-items:center;position:relative;height:66px;padding:0 22px 0 51px;border-radius:12px;white-space:nowrap}
+.menu .summary{color:#586375}
+.menu hr{margin:10px 16px;border:0;border-top:1px solid #41537138}
+.menu .tick{position:absolute;left:11px}
+.menu .next{margin-left:auto}
+.menu .hot{color:#f4a400;margin-right:9px}
+.menu .hover{background:#0878ed;color:white}
+.menu{position:absolute;font-size:32px;font-weight:450;top:85px;right:310px;width:713px}
+.menu>div{height:65px}
+#connection .summary{font-size:31px}
+#connection{width:583px;right:122px}
+#actions.dropping{right:48px}
+#library{top:308px;right:1027px;width:568px}
+#pointer,#pulse{position:absolute;pointer-events:none}
+#pointer{filter:drop-shadow(0 3px 3px #08162770);transform-origin:4px 4px}
+#pulse{width:92px;height:92px;margin:-46px 0 0 -46px;border:4px solid #0a71ea;border-radius:50%;background:#2892ff30}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg class="wall" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2=".92" y2="1">
+      <stop stop-color="#c0dfff"/><stop offset=".47" stop-color="#e3f4ff"/><stop offset="1" stop-color="#849dfa"/>
+    </linearGradient>
+    <linearGradient id="sea" x1=".9" x2=".27" y2="1">
+      <stop stop-color="#c7faff"/><stop offset=".43" stop-color="#87c2fd"/><stop offset="1" stop-color="#608df5"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".23">
+      <stop stop-color="#effbff"/><stop offset=".55" stop-color="#93d9ff"/><stop offset=".9" stop-color="#507add"/><stop offset="1" stop-color="#7887e8"/>
+    </linearGradient>
+    <linearGradient id="mist" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#cde7ff"/><stop offset=".65" stop-color="#d4f3ff"/><stop offset="1" stop-color="#83c4fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <path d="M0 594C501 416 1078 669 1600 54V900H0Z" fill="url(#sea)"/>
+  <path d="M0 160C283 727 884 896 1600 335V900H0Z" fill="url(#ridge)"/>
+  <path d="M0 398C405 542 455 895 1350 900H0Z" fill="url(#mist)"/>
+  <path d="M430 900C1073 869 1379 632 1600 378V900Z" fill="url(#sea)" opacity=".77"/>
+</svg>
+<nav>
+  <img src="../../build/media/app-icon-512.png" alt=""><strong>BeanMic</strong>
+  <span>文件</span><span>编辑</span><span>窗口</span><span>帮助</span>
+  <div id="indicator"></div><svg width="49" height="49" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="19.5" height="10" rx="2.6" stroke-width="1.2"/><rect x="2.8" y="8.8" width="14" height="6.4" rx="1.2" fill="currentColor" stroke="none"/><path d="M22.5 10.6v2.8" stroke-width="1.5"/></svg><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg><svg width="37" height="37" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="7" rx="3.5"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/><rect x="3" y="13.5" width="18" height="7" rx="3.5" fill="currentColor"/><circle cx="17" cy="17" r="2" fill="#f1f7ff" stroke="none"/></svg><time>9:41</time>
+</nav>
+<section class="window" id="typeless">
+  <div class="title"><div class="lights"><b></b><b></b><b></b></div>Typeless · 麦克风</div>
+  <div class="device" id="auto">
+    <svg width="69" height="69" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="1.8"/><path d="M1.4 19.5h21.2"/></svg><div>自动检测<p>MacBook Pro 麦克风</p></div><svg class="ok" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>
+  </div>
+  <div class="device" id="virtual">
+    <svg width="69" height="69" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/></svg><div>Recording Bean Audio 2ch<p>录音豆 · 按需待命</p></div><svg class="ok" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>
+  </div>
+  <div id="status" class="foot"></div>
+</section>
+<section class="window" id="editor">
+  <div class="title"><div class="lights"><b></b><b></b><b></b></div>备忘录</div>
+  <div id="badge" class="badge"></div>
+  <h1>周末计划</h1>
+  <div id="note"><span id="text"></span><span id="caret"></span></div>
+  <div class="tools">
+    <div class="key" id="key"><svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path d="M2 6H10L22 26H30M20 6H30"/></svg>Left Option</div>
+    <div id="wave"></div>
+  </div>
+</section>
+<section class="window" id="export">
+  <div class="title"><div class="lights"><b></b><b></b><b></b></div>会议录音</div>
+  <div class="badge">加速演示</div>
+  <div class="clip">12-18 14:30 · 28分15秒</div>
+  <div class="track"><svg width="47" height="47" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg>Wi-Fi 热点快传<span id="percent"></span></div>
+  <div class="rail"><div id="progress"></div></div>
+  <div class="option" id="upload"></div>
+</section>
+<div id="caption"></div>
+<div class="menu" id="connection">
+  <div class="summary" id="connecting"></div><hr>
+  <div id="connect"></div>
+  <hr>
+  <div>设置与更多<svg class="next" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div>
+  <div>退出</div>
+</div>
+<div class="menu" id="actions">
+  <div class="summary">录音豆 · 电量 约 80% · 按需待命</div>
+    <hr>
+    <div><svg class="tick" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.8"/></svg>语音输入待命</div>
+    <div><svg class="hot" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/></svg>立即预热极速模式（免首句等待）</div>
+    <div id="meeting">会议录音（3 条）<svg class="next" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div>
+    <div id="disconnect">断开蓝牙</div>
+    <hr>
+    <div>设置与更多<svg class="next" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke-width="2.6"/></svg></div>
+    <div>退出</div>
+</div>
+<div class="menu" id="library">
+  <div id="chosen">12-18 14:30 · 28分15秒</div>
+  <div>12-17 10:00 · 16分42秒</div>
+  <div>12-16 15:20 · 8分20秒</div>
+  <hr>
+  <div>清空全部设备录音（3 条）…</div>
+  <div>刷新设备录音列表</div>
+  <div>打开本地导出目录</div>
+</div>
+<div id="pulse"></div>
+<svg id="pointer" width="48" height="61" viewBox="0 0 48 61">
+  <path d="M4 4V47L15 36L25 56L33 52L23 32H40Z" stroke="white" stroke-linejoin="round" stroke-width="3.4" fill="#10131c"/>
+</svg>
+<script>
+// 每次调用独立计算整个画面，允许倒序、跳帧或重复渲染。
+window.DEMO_DURATION = 14.0;
+const byId = id => document.getElementById(id);
+const symbols = {
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/>',
+  slash: '<path d="M3 3l18 18M9 5a3 3 0 0 1 6 0v7m-6-3v3a3 3 0 0 0 5 2m-9-3a7 7 0 0 0 12 5m2-5-.4 2M12 18v4m-3 0h6"/>',
+  wave: '<path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4" stroke-width="2.3"/>',
+  bolt: '<path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/>',
+  check: '<path d="m4 12 5 5L20 6" stroke-width="2.8"/>',
+  cloud: '<path d="M6 18a4 4 0 0 1-.5-8A6.7 6.7 0 0 1 18.7 9a4.6 4.6 0 0 1-.2 9M12 22V11m-4 4 4-4 4 4"/>',
+  circle: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6.5-6.5"/>',
+  download: '<circle cx="12" cy="12" r="10"/><path d="M12 6v11m-5-5 5 5 5-5"/>'
+};
+function icon(name, size = 36) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${symbols[name]}</svg>`;
+}
+
+const bars = Array.from({length: 58}, () => byId("wave").appendChild(document.createElement("b")));
+function ease(t, a, b) {
+  const x = Math.min(1, Math.max(0, (t-a)/(b-a)));
+  return x*x*(3-2*x);
+}
+function show(id, alpha, shift = 0) {
+  const el = byId(id);
+  el.hidden = alpha <= 0;
+  el.style.opacity = alpha;
+  el.style.transform = `translateY(${shift}px)`;
+}
+function tag(style, symbol, text) {
+  byId("badge").className = "badge " + style;
+  byId("badge").innerHTML = icon(symbol, 31) + text;
+}
+
+// 指针的停靠点位于菜单栏、连接、会议文件和断开蓝牙各行。
+const tracks = [
+  [[1.84,1310,247], [2.47,1468,39], [2.64,1468,39], [2.93,1545,216], [3.45,1545,216]],
+  [[9.48,1468,39], [9.72,1104,345], [9.81,933,345], [10.02,729,345], [10.31,729,345]],
+  [[11.98,1468,39], [12.33,1465,414], [12.69,1465,414]]
+];
+function pointer(t) {
+  const path = tracks.find(points => t >= points[0][0] && t < points.at(-1)[0]);
+  const cursor = byId("pointer"), pulse = byId("pulse");
+  pulse.hidden = true;
+  cursor.style.display = "none";
+  if (!path) return;
+  const j = path.findIndex(p => p[0] > t);
+  const [a,x,y] = path[j-1], [b,u,v] = path[j];
+  const mix = ease(t,a,b), px = x+(u-x)*mix, py = y+(v-y)*mix;
+  const tap = [2.5,3.04,10.1,12.46].find(s => t >= s && t < s+.18);
+  const phase = tap ? (t-tap)/.18 : 0;
+  cursor.style.display = "block";
+  cursor.style.left = px-4 + "px";
+  cursor.style.top = py-4 + "px";
+  cursor.style.transform = `scale(${1-.16*Math.sin(Math.PI*phase)})`;
+  cursor.style.opacity = ease(t,path[0][0],path[0][0]+.1)*(1-ease(t,path.at(-1)[0]-.13,path.at(-1)[0]));
+  if (tap) {
+    pulse.hidden = false;
+    pulse.style.left = px+"px";
+    pulse.style.top = py+"px";
+    pulse.style.transform = `scale(${.45+.7*phase})`;
+    pulse.style.opacity = 1-phase;
+  }
+}
+
+function renderMic(t) {
+  const connected = t >= 3.16 && t < 12.54;
+  const reveal = ease(t,3.69,4.07)-ease(t,12.69,13.04);
+  const chosen = t >= 4.03 && t < 12.72;
+  const panel = byId("typeless");
+  panel.style.height = 417+167*reveal+"px";
+  panel.style.top = 295-83*reveal+"px";
+  byId("auto").classList.toggle("chosen", !chosen);
+  byId("virtual").classList.toggle("chosen", chosen);
+  // 先为新设备腾出空间，避免列表移动时与底部提示交叠。
+  const row = ease(t,3.92,4.15)-ease(t,12.57,12.81);
+  show("virtual", row, (1-row)*16);
+  show("status", 1-ease(t,3.12,3.19)+ease(t,4.03,4.18)-ease(t,12.36,12.53)+ease(t,12.96,13.1));
+  // 断开操作与麦克风列表并排展示，收起菜单后回到画面中央。
+  const split = ease(t,11.68,11.87)-ease(t,12.65,13.02);
+  panel.style.transform += ` translateX(${-371*split}px) scale(${1-.155*split})`;
+  byId("status").classList.toggle("on", chosen);
+  byId("status").innerHTML = chosen
+    ? icon("circle")+"已连接录音豆 · 虚拟声卡已显示"
+    : icon("slash")+"未连接录音豆 · 虚拟声卡已隐藏";
+  const menu = ease(t,2.5,2.62)-ease(t,3.67,3.8);
+  show("connection",menu,-12*(1-menu));
+  byId("connecting").textContent = connected ? "已连接 · 05.00 · 电量 约 80%" : "未连接";
+  byId("connect").className = !connected && t >= 2.85 ? "hover" : "";
+  byId("connect").innerHTML = connected ? icon("check",28)+"　语音输入待命" : "连接录音豆";
+}
+
+function renderEditor(t,live,hot) {
+  const press = [5.17,6.85,7.60,8.54].some(s => t >= s && t < s+.15);
+  byId("key").classList.toggle("pressed",press);
+  const first = "周六去海边看日出。", next = "记得带相机。";
+  const count = Math.max(0,Math.floor((t-5.55)/.136)+1);
+  // 热待命第二轮从按键到首字为 55 ms，视频按固定帧率采样。
+  const more = Math.max(0,Math.floor((t-7.655)/.145)+1);
+  byId("text").textContent = first.slice(0,count)+(more ? "\n"+next.slice(0,more) : "");
+  byId("caret").style.opacity = live || Math.floor(t*3)%2 === 0 ? 1 : 0;
+  byId("wave").classList.toggle("live",live);
+  bars.forEach((bar,i) => {
+    const env = Math.sin(Math.PI*i/(bars.length-1));
+    const amplitude = Math.abs(Math.sin(i*.31+t*8)+.65*Math.sin(i*.75-t*10));
+    bar.style.height = (live ? 9+48*amplitude*env : 7)+"px";
+  });
+  if (live) tag("live","wave","收音中");
+  else if (hot) tag("hot","bolt","极速热待命");
+  else if (t >= 8.97) tag("success","circle","听写临时录音已清理");
+  else if (t >= 8.8) tag("","mic","正在退出热待命…");
+  else tag("","mic", t<5.17 ? "按需待命" : "准备收音…");
+}
+
+function renderTransfer(t) {
+  const progress = Math.round(100*ease(t,10.4,11.21));
+  const done = t >= 11.35;
+  byId("percent").textContent = progress+"%";
+  byId("progress").style.width = progress+"%";
+  byId("upload").classList.toggle("done",done);
+  byId("upload").innerHTML = icon("circle",39) + (done
+    ? "飞书妙记已创建 · 本地临时文件已清理"
+    : "导出后自动上传到飞书妙记（可选）");
+  const meeting = ease(t,9.48,9.59)-ease(t,10.22,10.32);
+  const disconnect = ease(t,12,12.12)-ease(t,12.55,12.67);
+  byId("actions").classList.toggle("dropping", disconnect > 0);
+  show("actions",meeting+disconnect,-12*(1-meeting-disconnect));
+  show("library",ease(t,9.73,9.82)-ease(t,10.22,10.32));
+  byId("chosen").className = t >= 9.91 ? "hover" : "";
+  byId("meeting").className = meeting > 0 && t >= 9.65 ? "hover" : "";
+  byId("disconnect").className = disconnect > 0 && t >= 12.26 ? "hover" : "";
+}
+
+const captions = [
+  [0,"没连录音豆，Typeless 自动用电脑麦"],
+  [2.5,"连接录音豆，输入法自动切换麦克风"],
+  [5,"按下原来的快捷键，边说边输入"],
+  [6.94,"进入极速热待命，下一句约 60 ms 响应"],
+  [9.5,"会议录音用 Wi-Fi 快传，可选上传飞书妙记"],
+  [12,"断开蓝牙，自动切回电脑麦"],
+  [13.77,"没连录音豆，Typeless 自动用电脑麦"]
+];
+window.renderAt = function(seconds) {
+  const t = seconds % window.DEMO_DURATION;
+  const between = (a,b) => t >= a && t < b;
+  const live = between(5.48,6.94) || between(7.655,8.6);
+  const hot = between(6.94,7.655) || between(8.6,8.8);
+  const off = t < 3.16 || t >= 12.62;
+  const open = between(2.5,3.76) || between(9.49,10.28) || between(12,12.6);
+  const symbol = off ? "slash" : live ? "wave" : hot ? "bolt" :
+    between(10.3,11.21) ? "download" : between(11.21,11.35) ? "cloud" : "mic";
+  const state = live ? "收音中" : between(5.17,5.48) ? "准备…" : between(8.8,8.97) ? "清理…" :
+    between(10.3,11.21) ? "Wi-Fi…" : between(11.21,11.35) ? "上传…" : "";
+  byId("indicator").className = (off ? "off" : "")+(open ? " open" : "");
+  byId("indicator").innerHTML = icon(symbol,41)+"<span>"+state+"</span>";
+  const mike = 1-ease(t,4.89,5.01)+ease(t,11.99,12.14);
+  const editor = ease(t,5,5.13)-ease(t,9.4,9.54);
+  const transfer = ease(t,10.26,10.41)-ease(t,11.89,12.01);
+  show("typeless",mike,14*(1-mike));
+  show("editor",editor,20*(1-editor));
+  show("export",transfer,22*(1-transfer));
+  renderMic(t);
+  renderEditor(t,live,hot);
+  renderTransfer(t);
+  pointer(t);
+  const index = captions.findLastIndex(([start]) => start <= t);
+  const [start,text] = captions[index];
+  const end = captions[index+1]?.[0] ?? 15;
+  byId("caption").textContent = text;
+  byId("caption").style.opacity = (index===0 ? 1 : ease(t,start,start+.09))*(1-ease(t,end-.09,end));
+};
+window.renderAt(0);
+</script>
+</body>
+</html>
