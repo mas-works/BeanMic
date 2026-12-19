@@ -71,7 +71,7 @@ aside .current{background:#e6e6e6;color:#111;border-radius:14px}
 #note{margin:0 68px;white-space:pre;font-size:46px;line-height:1.58;color:#1c293c}
 #caret{display:inline-block;height:48px;vertical-align:-8px;background:#097bf7;width:4px;border-radius:2px;margin-left:3px}
 
-/* External floating dictation controls below Notes (matches real Typeless pill + Left Option keycap) */
+/* External floating dictation controls below Notes (matches real Typeless pill + default fn keycap) */
 #dictationDock{position:absolute;top:698px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:28px}
 .key{border-radius:20px;gap:18px;background:linear-gradient(#ffffff,#eef2f9);font-size:30px;font-weight:600;padding:0 28px;height:78px;box-shadow:0 7px 0 #b1bed0,0 14px 24px #1f396528;border:2px solid #b7c2d2;color:#162336;white-space:nowrap}
 .key.pressed{box-shadow:0 2px 0 #045fbd;transform:translateY(5px);color:white;background:#097af4;border-color:#006ddd}
@@ -214,7 +214,7 @@ aside .current{background:#e6e6e6;color:#111;border-radius:14px}
   <div id="note"><span id="text"></span><span id="caret"></span></div>
 </section>
 <div id="dictationDock" hidden>
-  <div class="key" id="key"><svg width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path d="M2 6H10L22 26H30M20 6H30"/></svg>Left Option</div>
+  <div class="key" id="key"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/></svg>fn</div>
   <div class="floating-pill">
     <span class="pill-dot" id="pillDot"></span>
     <span class="pill-label" id="pillLabel">按需待命</span>
@@ -373,7 +373,7 @@ function renderDictation(dt) {
   else if (hot) label.textContent = "热待命 · 就绪";
   else if (cleaning) label.textContent = "清理临时录音…";
   else if (dt >= 4.65) label.textContent = "已清理 · 待命";
-  else label.textContent = dt < 0.18 ? "按左 Option 开始" : "准备录音豆…";
+  else label.textContent = dt < 0.18 ? "按 fn 开始" : "准备录音豆…";
 
   return {live, hot, cleaning};
 }
