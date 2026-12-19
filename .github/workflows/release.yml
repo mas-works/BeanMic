@@ -48,9 +48,9 @@ jobs:
              ```bash
              xattr -cr /Applications/BeanMic.app
              ```
-          4. 双击打开 **BeanMic**，允许蓝牙权限后按 [README 使用指引](https://github.com/mas-works/BeanMic#国内飞书版安克录音豆完整上手指引0500-固件) 完成绑定与使用。
+          4. 双击打开 **BeanMic**，允许蓝牙权限后按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成绑定与使用。
 
-          > **说明**：Intel Mac 或 macOS 14.2+ 用户请参考 README 的「方式二：从源码编译」。
+          > **说明**：Intel Mac 或 macOS 14.2+ 用户请参考 README 中的「从源码编译」折叠说明。
           EOF
           # 展开 release-notes 中的 ${TAG}
           sed -i '' "s/\${TAG}/${TAG}/g" release-notes.md
