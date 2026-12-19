@@ -24,7 +24,7 @@ Turn your **Anker AI Voice Recorder / soundcore Work (D3200, including China Fei
 - **Automatic Virtual Mic Hot-Plug**: Toggles the dedicated `AudioBox` (`kAudioBoxPropertyAcquired`) automatically:
   - Connected & armed → virtual mic appears and your dictation app switches to the recorder automatically;
   - Disconnected / paused / exporting / quit → virtual mic disappears cleanly and your dictation app falls back to your built-in MacBook or wired headset mic automatically.
-- **Smart Hot-Standby (~60 ms Subsequent Response)**: Zero battery drain while idle on connect; after your first utterance, keeps a warm live stream for subsequent turns (configurable 15 / 20 / 30 min idle auto-sleep + 90 min safety cap + sleep auto-cleanup) so opening words are never clipped.
+- **Smart Hot-Standby (Subsequent Response in About 0.06 Seconds)**: Zero battery drain while idle on connect; after your first utterance, keeps a warm live stream for subsequent turns (configurable 15 / 20 / 30 min idle auto-sleep + 90 min safety cap + sleep auto-cleanup) so opening words are never clipped.
 - **Strict Temp-Clip Ownership & Cleanup Verification**: Verifies before/after catalog snapshots, start/close acknowledgments, frame headers, duration tolerance, and post-delete directory readback before cleaning up dictation clips—never touches existing meeting recordings.
 - **Native `05.00+` Local Binding & Anti-Replay Auth**: Supports physical case-button binding (`0B/87 → 0B/88`), automatic monotonic-timestamp reconnect auth (`0B/8B`), local `0600` credential storage, and one-click unbind back to the mobile app.
 - **Offline Meeting Export (BLE & Wi-Fi SoftAP Fast Transfer)**:
