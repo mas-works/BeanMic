@@ -82,10 +82,12 @@ build_app() {
 build_pkg() {
     build_app
     local version="${BEANMIC_PKG_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"
-    local out="${BEANMIC_PKG_OUT:-build/BeanMic-v${version}-macos-${arch}.pkg}"
+    local out="${BEANMIC_PKG_OUT:-build/BeanMic.pkg}"
     local stage="build/pkg-root"
     local plist="build/pkg-components.plist"
-    rm -rf "$stage" "$plist" "$out"
+    local comp="build/BeanMic-component.pkg"
+    local dist="build/distribution.xml"
+    rm -rf "$stage" "$plist" "$comp" "$dist" "$out"
     mkdir -p "$stage"
     ditto "build/BeanMic.app" "$stage/BeanMic.app"
     /usr/bin/pkgbuild --analyze --root "$stage" "$plist" >/dev/null
@@ -97,8 +99,27 @@ build_pkg() {
         --identifier "io.github.mas-works.beanmic.pkg" \
         --version "$version" \
         --install-location "/Applications" \
+        "$comp" >/dev/null
+    cat > "$dist" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>豆麦（BeanMic）</title>
+    <options customize="never" require-scripts="false" hostArchitectures="${arch}"/>
+    <domains enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="beanmic"/>
+    </choices-outline>
+    <choice id="beanmic" title="豆麦（BeanMic）">
+        <pkg-ref id="io.github.mas-works.beanmic.pkg"/>
+    </choice>
+    <pkg-ref id="io.github.mas-works.beanmic.pkg" version="${version}">BeanMic-component.pkg</pkg-ref>
+</installer-gui-script>
+EOF
+    /usr/bin/productbuild \
+        --distribution "$dist" \
+        --package-path "build" \
         "$out" >/dev/null
-    rm -rf "$stage" "$plist"
+    rm -rf "$stage" "$plist" "$comp" "$dist"
     echo "打包完成    $out"
 }
 

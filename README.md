@@ -22,20 +22,23 @@
 
 ### 普通用户：双击安装包直装（免编译、免拖拽、免敲终端）
 
-![下载安装包并首次打开 BeanMic，弹窗点完成后到系统设置隐私与安全性点击仍要打开](docs/assets/step-open-app.png)
+![双击 BeanMic.pkg 安装并在系统设置隐私与安全性点击仍要打开，自动装入应用程序显示为豆麦](docs/assets/step-open-app.png)
 
 1. **安装虚拟声卡（首次只需做一次）**
    下载并双击安装上游通用驱动包（Apple Silicon & Intel 通用，独立 GPL-3.0 组件）：
    👉 **[RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)**
-2. **双击安装 BeanMic**
-   前往 **[Releases 页面](https://github.com/mas-works/BeanMic/releases/latest)** 下载 **`BeanMic-vX.Y.Z-macos-arm64.pkg`**，双击后一路点「继续 / 安装」，会自动装入「应用程序（`/Applications/BeanMic.app`）」，无需手动拖拽。
-3. **首次打开放行（纯点鼠标）**
-   因免费开源版未做 Apple 开发者公证，首次打开安装包或 `BeanMic.app` 时若系统提示「无法验证」，点 **「完成」** → 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**，按提示输开机密码并允许「蓝牙」权限即可。
+2. **下载并双击 `BeanMic.pkg` 安装**
+   前往 **[Releases 页面](https://github.com/mas-works/BeanMic/releases/latest)** 下载 **`BeanMic.pkg`** 并双击：
+   - 因免费开源版未做 Apple 开发者公证，首次双击会提示「未打开 “BeanMic.pkg”」→ 先点 **「完成」**；
+   - 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** → 在二次确认弹窗中再点一次 **「仍要打开」**；
+   - 安装器打开后一路点 **「继续 → 安装」**，会自动装入「应用程序」（中文系统显示为 **`豆麦`**，英文系统显示为 **`BeanMic`**）。
+3. **直接打开使用**
+   在「应用程序」或聚焦搜索中打开 **`豆麦`**（安装器已自动放行，无需再次去系统设置允许），弹窗中允许「蓝牙」权限即可。
 
 <details>
-<summary><strong>如果系统提示「已损坏」或没有「仍要打开」按钮（兜底命令）</strong></summary>
+<summary><strong>如果使用便携 .zip 包或系统未显示「仍要打开」（兜底命令）</strong></summary>
 
-打开「终端」粘贴运行这一行清除下载隔离标记，再双击打开即可：
+如选择下载 `.zip` 拖入 `/Applications`，或 macOS 提示已损坏时，在「终端」执行这一行即可：
 ```bash
 xattr -cr /Applications/BeanMic.app
 ```

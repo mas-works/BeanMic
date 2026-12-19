@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>BeanMic · 首次打开放行指引</title>
+<title>BeanMic · 下载安装与首次放行指引</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;width:1600px;height:760px;position:relative;overflow:hidden;color:#101c30;font:500 25px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(ellipse at 92% 92%,#ddf3f9,transparent 52%),radial-gradient(ellipse at 9% 80%,#e0ebff,transparent 53%),linear-gradient(122deg,#fbfcff,#edf3fc)}
@@ -22,94 +22,66 @@ b{font-size:37px;letter-spacing:-1.6px;color:#1276ec;font-variant-numeric:tabula
 p{line-height:1.52;color:#3b4c64;font-size:22px;margin-top:14px}
 p strong{font-weight:600;color:#172942}
 
-/* Card 1: .pkg installer */
-.pkg-box{width:348px;background:linear-gradient(180deg,#ffffff,#f4f7fc);border:1.5px solid #dbe4f2;border-radius:22px;box-shadow:0 16px 34px -14px #102a5233;padding:22px 22px 20px}
-.pkg-top{display:flex;align-items:center;gap:16px}
-.pkg-icon{width:74px;height:74px;border-radius:18px;background:linear-gradient(145deg,#eef5ff,#d6e7ff);border:1.5px solid #bdd6fb;display:grid;place-items:center;flex:none;position:relative}
-.pkg-icon img{width:52px;height:52px;border-radius:12px}
-.pkg-badge{position:absolute;right:-6px;bottom:-6px;background:#0a6be0;color:#fff;font-size:13px;font-weight:700;padding:2px 7px;border-radius:8px;letter-spacing:.3px}
-.pkg-meta strong{display:block;font-size:21px;color:#101c30}
-.pkg-meta span{display:block;font-size:16px;color:#556882;margin-top:3px}
-.pkg-dest{margin-top:18px;background:#eef5ff;border:1px solid #cce0fb;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:17px;color:#0b5cc4;font-weight:600}
-.pkg-dest svg{flex:none}
-.pkg-btn{margin-top:16px;height:40px;border-radius:12px;background:linear-gradient(180deg,#2584ff,#0b6be8);color:#fff;font-size:18px;font-weight:600;display:grid;place-items:center;box-shadow:0 6px 14px -6px #0b6be880}
-
-/* Card 2 & 3: Authentic macOS Gatekeeper dialogs */
-.dialog{width:310px;background:linear-gradient(180deg,#fcfdff,#f3f5f8);border:1.5px solid #d5dce6;border-radius:24px;box-shadow:0 20px 42px -16px #0c1f3d38,inset 0 1px 0 #fff;padding:18px 20px 18px;position:relative}
+/* Authentic macOS Gatekeeper dialogs for .pkg */
+.dialog{width:316px;background:linear-gradient(180deg,#fcfdff,#f3f5f8);border:1.5px solid #d5dce6;border-radius:24px;box-shadow:0 20px 42px -16px #0c1f3d38,inset 0 1px 0 #fff;padding:18px 20px 18px;position:relative}
 .dlg-q{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%;background:#e7ebf1;color:#4a5568;font-size:17px;font-weight:700;display:grid;place-items:center}
-.safe-icon{width:62px;height:62px;position:relative;margin-bottom:10px}
-.dlg-title{font-size:21px;font-weight:700;color:#111827;letter-spacing:-.3px;line-height:1.3}
-.dlg-desc{font-size:15.5px;line-height:1.42;color:#334155;margin-top:6px}
+.warn-icon{width:54px;height:54px;margin-bottom:8px}
+.dlg-title{font-size:20.5px;font-weight:700;color:#111827;letter-spacing:-.3px;line-height:1.3}
+.dlg-desc{font-size:15px;line-height:1.42;color:#334155;margin-top:6px}
 .dlg-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-.btn{height:38px;border-radius:12px;background:#e4e7ec;color:#111827;font-size:16.5px;font-weight:600;display:grid;place-items:center}
+.btn{height:37px;border-radius:12px;background:#e4e7ec;color:#111827;font-size:16px;font-weight:600;display:grid;place-items:center}
 .btn-primary{background:linear-gradient(180deg,#1a82ff,#006ae6);color:#fff}
 .btn-focus{background:#e4e7ec;box-shadow:0 0 0 2.5px #1276ec}
-.dlg-stack{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dlg-stack{display:flex;flex-direction:column;gap:8px;margin-top:11px}
 .red-ring{position:relative;border-radius:14px}
 .red-ring:after{content:"";position:absolute;inset:-5px;border:3px solid #e53935;border-radius:16px;box-shadow:0 0 0 3px #e5393522}
 .pill-path{position:absolute;top:0;left:50%;transform:translateX(-50%);white-space:nowrap;background:#101c30;color:#fff;font-size:14.5px;font-weight:600;padding:4px 12px;border-radius:999px;box-shadow:0 6px 16px #101c3033}
+
+/* Card 3: Installed automatically into Applications as 豆麦 */
+.install-box{width:348px;background:linear-gradient(180deg,#ffffff,#f4f7fc);border:1.5px solid #dbe4f2;border-radius:22px;box-shadow:0 16px 34px -14px #102a5233;padding:20px 22px}
+.win-bar{display:flex;align-items:center;gap:7px;margin-bottom:14px}
+.dot{width:11px;height:11px;border-radius:50%}
+.win-title{margin-left:8px;font-size:16px;font-weight:600;color:#334155}
+.app-row{display:flex;align-items:center;gap:16px;background:#f7faff;border:1px solid #d5e4fa;border-radius:16px;padding:14px 16px}
+.app-row img{width:64px;height:64px;border-radius:14px}
+.app-meta strong{display:block;font-size:23px;color:#101c30}
+.app-meta span{display:block;font-size:15.5px;color:#556882;margin-top:2px}
+.done-pill{margin-top:15px;background:#e8f8f3;border:1px solid #bce8da;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:center;gap:8px;color:#057a55;font-size:16.5px;font-weight:600}
 </style>
 </head>
 <body>
-<header><h1>下载安装与首次打开<span class="light"> · 免终端纯点击</span></h1><div class="brand"><img src="../../build/media/app-icon-512.png" alt="">BeanMic</div></header>
+<header><h1>安装 BeanMic<span class="light"> · 三步直装，免敲终端</span></h1><div class="brand"><img src="../../build/media/app-icon-512.png" alt="">BeanMic</div></header>
 <main>
   <section class="glass">
-    <h2><b>01</b>双击安装包直装</h2>
-    <div class="art">
-      <div class="pkg-box">
-        <div class="pkg-top">
-          <div class="pkg-icon">
-            <img src="../../build/media/app-icon-512.png" alt="">
-            <span class="pkg-badge">.pkg</span>
-          </div>
-          <div class="pkg-meta">
-            <strong>BeanMic 安装包</strong>
-            <span>macOS Apple Silicon</span>
-          </div>
-        </div>
-        <div class="pkg-dest">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-          <span>自动安装至 /Applications</span>
-        </div>
-        <div class="pkg-btn">继续 → 安装</div>
-      </div>
-    </div>
-    <p>双击 <strong>.pkg</strong> 一路点「继续」，自动装入<strong>应用程序</strong>，无需手动拖拽。</p>
-  </section>
-
-  <section class="glass">
-    <h2><b>02</b>弹窗提示点「完成」</h2>
+    <h2><b>01</b>双击安装包点「完成」</h2>
     <div class="art">
       <div class="dialog">
         <div class="dlg-q">?</div>
-        <div class="safe-icon">
-          <svg width="62" height="62" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="6" y="6" width="46" height="46" rx="11" fill="#d9e1eb" stroke="#9aa8ba" stroke-width="2"/>
-            <circle cx="29" cy="29" r="14" fill="#4f5d70" stroke="#7d8da3" stroke-width="2.5"/>
-            <circle cx="29" cy="29" r="7" fill="#aeb9c8"/>
-            <path d="M44 33 L58 56 Q59 58 57 59 H31 Q29 58 30 56 Z" fill="#f7b500" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
-            <rect x="42.4" y="41" width="3.2" height="8.5" rx="1.6" fill="#fff"/>
-            <circle cx="44" cy="53.5" r="1.9" fill="#fff"/>
+        <div class="warn-icon">
+          <svg width="54" height="54" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 7 L59 53 Q60 56 57 57 H7 Q4 56 5 53 Z" fill="#f7b500" stroke="#e4a200" stroke-width="2" stroke-linejoin="round"/>
+            <rect x="29.4" y="23" width="5.2" height="17" rx="2.6" fill="#fff"/>
+            <circle cx="32" cy="47.5" r="3.2" fill="#fff"/>
           </svg>
         </div>
-        <div class="dlg-title">未打开 “BeanMic.app”</div>
-        <div class="dlg-desc">Apple 无法验证 “BeanMic.app” 是否包含可能危害 Mac 安全的恶意软件。</div>
+        <div class="dlg-title">未打开 “BeanMic.pkg”</div>
+        <div class="dlg-desc">Apple 无法验证 “BeanMic.pkg” 是否包含可能危害 Mac 安全的恶意软件。</div>
         <div class="dlg-row">
           <div class="btn btn-focus">完成</div>
           <div class="btn">移到废纸篓</div>
         </div>
       </div>
     </div>
-    <p>免费开源版无 Apple 公证，首次打开被拦时先点<strong>「完成」</strong>，不要点废纸篓。</p>
+    <p>下载 <strong>BeanMic.pkg</strong> 双击，首次弹窗先点<strong>「完成」</strong>，不要移到废纸篓。</p>
   </section>
 
   <section class="glass">
-    <h2><b>03</b>系统设置点「仍要打开」</h2>
+    <h2><b>02</b>系统设置点「仍要打开」</h2>
     <div class="art">
       <div class="pill-path">系统设置 → 隐私与安全性 → 底部</div>
       <div class="dialog" style="margin-top:34px">
         <div class="dlg-q">?</div>
-        <div class="dlg-title">打开 “BeanMic.app”?</div>
+        <div class="dlg-title">打开 “BeanMic.pkg”?</div>
         <div class="dlg-desc">除非确定来源可靠，否则请勿打开。</div>
         <div class="dlg-stack">
           <div class="btn btn-primary">移到废纸篓</div>
@@ -118,7 +90,33 @@ p strong{font-weight:600;color:#172942}
         </div>
       </div>
     </div>
-    <p>在「隐私与安全性」底部点<strong>「仍要打开」</strong>，按提示输开机密码即可直接用。</p>
+    <p>打开「隐私与安全性」拉到底部，点击<strong>「仍要打开」</strong>启动安装向导。</p>
+  </section>
+
+  <section class="glass">
+    <h2><b>03</b>一路继续，自动安装</h2>
+    <div class="art">
+      <div class="install-box">
+        <div class="win-bar">
+          <span class="dot" style="background:#ff5f57"></span>
+          <span class="dot" style="background:#febc2e"></span>
+          <span class="dot" style="background:#28c840"></span>
+          <span class="win-title">安装 豆麦（BeanMic）</span>
+        </div>
+        <div class="app-row">
+          <img src="../../build/media/app-icon-512.png" alt="">
+          <div class="app-meta">
+            <strong>豆麦</strong>
+            <span>应用程序 · 英文名 BeanMic</span>
+          </div>
+        </div>
+        <div class="done-pill">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>装完直接打开，无需再次放行</span>
+        </div>
+      </div>
+    </div>
+    <p>一路点「继续 → 安装」，自动装入<strong>应用程序</strong>，直接打开允许蓝牙即可。</p>
   </section>
 </main>
 </body>

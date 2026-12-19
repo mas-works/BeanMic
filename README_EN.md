@@ -22,18 +22,20 @@
 
 ### Double-Click Installer (Recommended — No Xcode, Homebrew, or Terminal Needed)
 
-![Install BeanMic pkg and click Open Anyway in System Settings Privacy and Security on first launch](docs/assets/step-open-app.png)
+![Double-click BeanMic.pkg, click Open Anyway in Privacy and Security, and install automatically into Applications](docs/assets/step-open-app.png)
 
 1. **Install the Virtual Audio Driver (One-Time)**:
    Download and run the upstream universal installer (GPL-3.0, Apple Silicon + Intel):
    👉 **[RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)**
-2. **Double-Click `BeanMic` Installer**:
-   Download **`BeanMic-vX.Y.Z-macos-arm64.pkg`** from **[Releases](https://github.com/mas-works/BeanMic/releases/latest)** and follow the installer prompts—it automatically installs into `/Applications/BeanMic.app`.
-3. **Allow Unsigned Open-Source App (Point & Click)**:
-   If macOS warns that it cannot verify the installer or app, click **Done** → open **System Settings → Privacy & Security** → scroll to the bottom and click **Open Anyway**, then grant Bluetooth permission.
+2. **Double-Click `BeanMic.pkg` & Allow in System Settings**:
+   Download **`BeanMic.pkg`** from **[Releases](https://github.com/mas-works/BeanMic/releases/latest)** and double-click it:
+   - Click **Done** on the unsigned installer warning → open **System Settings → Privacy & Security** → scroll to the bottom and click **Open Anyway** → confirm **Open Anyway**;
+   - Follow **Continue → Install** to install automatically into `/Applications` (displays as **BeanMic** in English macOS, **豆麦** in Simplified Chinese macOS).
+3. **Launch & Grant Bluetooth**:
+   Open **BeanMic** from Applications or Spotlight (no second Gatekeeper prompt needed) and allow Bluetooth permission.
 
 <details>
-<summary><strong>Fallback if macOS does not show "Open Anyway"</strong></summary>
+<summary><strong>Fallback if using the portable .zip archive</strong></summary>
 
 ```bash
 xattr -cr /Applications/BeanMic.app

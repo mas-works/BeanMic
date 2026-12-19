@@ -21,12 +21,12 @@ jobs:
       - name: Run full verification and build
         run: ./scripts/verify.sh
 
-      - name: Package BeanMic .pkg installer, .zip archive and SHA256SUMS
+      - name: Package BeanMic.pkg installer, .zip archive and SHA256SUMS
         env:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
-          pkg_name="BeanMic-${TAG}-macos-arm64.pkg"
+          pkg_name="BeanMic.pkg"
           zip_name="BeanMic-${TAG}-macos-arm64.zip"
           BEANMIC_PKG_VERSION="${TAG#v}" BEANMIC_PKG_OUT="release-assets/${pkg_name}" ./scripts/build.sh pkg
           ditto -c -k --sequesterRsrc --keepParent build/BeanMic.app "release-assets/${zip_name}"
@@ -40,22 +40,24 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cat > release-notes.md <<'EOF'
-          ## BeanMic ${TAG}（Apple Silicon macOS 15.0+）
+          ## BeanMic（豆麦）${TAG} · Apple Silicon macOS 15.0+
 
           ### 3 步直装（免编译、免拖拽、免敲终端命令）
 
           1. **先安装独立虚拟声卡（首次只需装一次）**：下载并安装上游通用驱动包 [RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)（独立 GPL-3.0 组件）。
-          2. **双击安装本页的 `BeanMic-${TAG}-macos-arm64.pkg`**：一路点「继续 / 安装」，会自动装进「应用程序（`/Applications/BeanMic.app`）」，无需手动拖拽。
-          3. **首次打开放行（纯点鼠标）**：免费开源版未做 Apple 公证，打开安装包或应用时若系统提示「无法验证」，点 **「完成」** → 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** 即可（备用命令：`xattr -cr /Applications/BeanMic.app`）。
-          4. 允许蓝牙权限后，按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成 05.00 充电盒按键绑定即可开始使用。
+          2. **下载并双击本页的 `BeanMic.pkg`**：
+             - 免费开源版未做 Apple 公证，首次双击会提示「未打开 “BeanMic.pkg”」→ 点 **「完成」**；
+             - 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** → 在弹窗中再点一次 **「仍要打开」**；
+             - 安装器打开后一路点 **「继续 → 安装」**，会自动装入「应用程序」，中文系统显示为 **「豆麦」**（英文系统显示为 **「BeanMic」**），装完直接打开无需再次放行。
+          3. 允许蓝牙权限后，按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成 05.00 充电盒按键绑定即可开始使用。
 
           > **说明**：本页同时提供便携 `.zip` 包；Intel Mac 或 macOS 14.2+ 用户请参考 README 中的「从源码编译」折叠说明。
           EOF
           sed -i '' "s/\${TAG}/${TAG}/g" release-notes.md
 
           gh release create "$TAG" \
-            "release-assets/BeanMic-${TAG}-macos-arm64.pkg" \
+            "release-assets/BeanMic.pkg" \
             "release-assets/BeanMic-${TAG}-macos-arm64.zip" \
             "release-assets/SHA256SUMS.txt" \
-            --title "BeanMic ${TAG}" \
+            --title "BeanMic（豆麦）${TAG}" \
             --notes-file release-notes.md
