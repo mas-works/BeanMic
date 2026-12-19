@@ -20,19 +20,27 @@
 
 ## 3 分钟安装
 
-### 普通用户：直接下载安装（免装 Xcode / Homebrew）
+### 普通用户：双击安装包直装（免编译、免拖拽、免敲终端）
+
+![下载安装包并首次打开 BeanMic，弹窗点完成后到系统设置隐私与安全性点击仍要打开](docs/assets/step-open-app.png)
 
 1. **安装虚拟声卡（首次只需做一次）**
    下载并双击安装上游通用驱动包（Apple Silicon & Intel 通用，独立 GPL-3.0 组件）：
    👉 **[RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)**
-2. **下载并安装 BeanMic**
-   前往 **[Releases 页面](https://github.com/mas-works/BeanMic/releases/latest)** 下载 `BeanMic-vX.Y.Z-macos-arm64.zip`，解压后将 **`BeanMic.app`** 拖进「应用程序（`/Applications`）」。
-3. **首次放行并打开**
-   因免费开源版未做 Apple 公证，首次打开前在「终端」粘贴运行这一行命令：
-   ```bash
-   xattr -cr /Applications/BeanMic.app
-   ```
-   随后双击打开 **BeanMic**，在系统弹窗中允许「蓝牙」权限即可。
+2. **双击安装 BeanMic**
+   前往 **[Releases 页面](https://github.com/mas-works/BeanMic/releases/latest)** 下载 **`BeanMic-vX.Y.Z-macos-arm64.pkg`**，双击后一路点「继续 / 安装」，会自动装入「应用程序（`/Applications/BeanMic.app`）」，无需手动拖拽。
+3. **首次打开放行（纯点鼠标）**
+   因免费开源版未做 Apple 开发者公证，首次打开安装包或 `BeanMic.app` 时若系统提示「无法验证」，点 **「完成」** → 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」**，按提示输开机密码并允许「蓝牙」权限即可。
+
+<details>
+<summary><strong>如果系统提示「已损坏」或没有「仍要打开」按钮（兜底命令）</strong></summary>
+
+打开「终端」粘贴运行这一行清除下载隔离标记，再双击打开即可：
+```bash
+xattr -cr /Applications/BeanMic.app
+```
+
+</details>
 
 <details>
 <summary><strong>开发者 / Intel Mac / macOS 14.2+：展开查看从源码编译步骤</strong></summary>
@@ -96,8 +104,8 @@
 2. **导出会议录音**：回到 Mac 连接录音豆，打开菜单 **「会议录音（N 条）」** → 点选录音：
    - **Wi-Fi 热点快传（推荐 2 分钟以上长会议）**：速度快 10 倍以上，自动让设备开热点并自动连入，传完自动切回原 Wi-Fi 与蓝牙；首次使用时 macOS 若弹出「允许访问本地网络」，点 **允许** 即可；
    - **蓝牙导出**：不切 Wi-Fi、不断蓝牙，适合 2 分钟以内短录音；
-   - **本地无损 OGG**：保存到纯本地目录 `~/Library/Application Support/BeanMic/Exports`（不同步 iCloud）；
-   - **可选一键生成飞书妙记**：若本机已安装并登录飞书官方 CLI（`lark-cli`），勾选「导出后自动上传到飞书妙记」即可一键创建妙记、自动复制链接并在成功后清理本地临时 `.ogg`。
+   - **导出到飞书妙记（推荐 · 零配置）**：音频无损保存至纯本地目录 `~/Library/Application Support/BeanMic/Exports`（不同步 iCloud），导出后直接点弹窗里的 **「打开飞书妙记网页上传」**，会自动打开浏览器飞书妙记页面并在访达高亮选中该 `.ogg` 文件，直接拖进网页即可转写，**支持所有个人版和企业版飞书，无需额外配置**。
+   - **进阶：自动直传飞书妙记（可选）**：若本机已安装并登录飞书官方命令行 [`lark-cli`](https://github.com/larksuite/cli)（`npm i -g @larksuite/cli && lark-cli auth login`），导出弹窗会自动开放「通过 lark-cli 自动创建飞书妙记」复选框，切回正常网络后自动上传、复制链接并清理本机临时 `.ogg`。
 3. 导出完成后可按需选择删除设备原件，或在列表单条删除 / 一键清空（每次删除均执行目录回读核对）。
 
 ### 第 6 步：随时切回手机飞书

@@ -344,100 +344,103 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return sub
     }
 
+    private static let feishuMinutesHomeURL = URL(string: "https://feishu.cn/minutes/home")!
+
     private func buildSettingsSubmenu(driver: UInt32?) -> NSMenu {
         let sub = NSMenu()
-        @discardableResult func item(
-            _ title: String, _ action: Selector? = nil, checked: Bool = false
+        @discardableResult func addItem(
+            to menu: NSMenu, _ title: String, _ action: Selector? = nil, checked: Bool = false
         ) -> NSMenuItem {
             let m = NSMenuItem(title: title, action: action, keyEquivalent: "")
             m.target = self
             m.state = checked ? .on : .off
-            sub.addItem(m)
+            menu.addItem(m)
             return m
         }
 
-        // 触发范围二级子菜单
-        let scopeMenu = NSMenu()
-        for option in [TriggerScope.anyApp, .typelessAndDoubao, .typelessOnly] {
-            let s = NSMenuItem(
-                title: option.label, action: #selector(selectTriggerScope(_:)), keyEquivalent: "")
-            s.target = self
-            s.representedObject = option.rawValue
-            s.state = prefs.triggerScope == option ? .on : .off
-            scopeMenu.addItem(s)
-        }
-        let scopeRow = item("触发范围")
-        scopeRow.submenu = scopeMenu
-
-        item("听写后自动清理设备录音", #selector(toggleAutoCleanup), checked: prefs.autoCleanup)
-        item("连接后自动开启待命", #selector(toggleAutoArm), checked: prefs.autoArmOnConnect)
-        item(
-            "未待命时自动隐藏虚拟声卡（自动退回电脑麦）",
-            #selector(toggleAutoHideVirtualMic),
-            checked: prefs.autoHideVirtualMic
-        )
-        item("说完首句自动保持热待命（免后续吞首字）", #selector(toggleAutoKeepLiveAfterSpeech), checked: prefs.autoKeepLiveAfterSpeech)
-
-        let idleMenu = NSMenu()
-        for (mins, label) in [
-            (15, "15 分钟"),
-            (20, "20 分钟（推荐）"),
-            (30, "30 分钟"),
-            (0, "关闭（仅手动结束）"),
-        ] {
-            let m = NSMenuItem(title: label, action: #selector(selectKeepLiveIdleMinutes(_:)), keyEquivalent: "")
-            m.target = self
-            m.representedObject = mins
-            m.state = prefs.keepLiveIdleMinutes == mins ? .on : .off
-            idleMenu.addItem(m)
-        }
-        let idleRow = item("热待命空闲自动休眠")
-        idleRow.submenu = idleMenu
-
-        item("收音就绪时轻声提示", #selector(toggleReadySound), checked: prefs.playReadySound)
-        item("显示屏幕顶部浮窗", #selector(toggleFloatingHud), checked: prefs.showFloatingHud)
-        item("允许未经实测的固件版本（实验）", #selector(toggleAllowUnverifiedFirmware), checked: prefs.allowUnverifiedFirmware)
         if isSmoke {
-            item("开机自动启动", #selector(toggleLaunchAtLogin), checked: false)
+            addItem(to: sub, "开机自动启动", #selector(toggleLaunchAtLogin), checked: false)
         } else {
             let loginStatus = SMAppService.mainApp.status
             let loginTitle =
                 loginStatus == .requiresApproval ? "开机自动启动（需在系统设置允许）" : "开机自动启动"
-            item(loginTitle, #selector(toggleLaunchAtLogin), checked: loginStatus == .enabled)
+            addItem(to: sub, loginTitle, #selector(toggleLaunchAtLogin), checked: loginStatus == .enabled)
         }
 
-        sub.addItem(.separator())
-        if let link, !link.firmware.isEmpty {
-            let bindTag = link.authState == .authenticated ? "已绑定本机" : (link.needsBind ? "未鉴权" : "免鉴权")
-            let boxTag = link.boxBattery.isEmpty ? "" : " · 充电盒 \(link.boxBattery)"
-            item("固件 \(link.firmware) · \(bindTag)\(boxTag)")
-        } else {
-            let saved = BindingStore().load() != nil
-            item(saved ? "状态：未连接 · 本机已保存绑定" : "状态：未连接 · 尚未绑定")
+        // 将“自动热待命”与“空闲休眠时长”合并为单一菜单项（-1 表示关闭自动热待命）
+        let hotMenu = NSMenu()
+        let currentHotChoice = prefs.autoKeepLiveAfterSpeech ? prefs.keepLiveIdleMinutes : -1
+        for (value, label) in [
+            (-1, "关闭（每次按需启动）"),
+            (15, "空闲 15 分钟自动休眠"),
+            (20, "空闲 20 分钟自动休眠（推荐）"),
+            (30, "空闲 30 分钟自动休眠"),
+            (0, "常开（仅手动关闭）"),
+        ] {
+            let m = addItem(
+                to: hotMenu, label, #selector(selectHotStandbyMode(_:)),
+                checked: currentHotChoice == value)
+            m.representedObject = value
         }
+        let hotRow = addItem(to: sub, "热待命模式")
+        hotRow.submenu = hotMenu
+
+        addItem(to: sub, "收音就绪时轻声提示", #selector(toggleReadySound), checked: prefs.playReadySound)
+
+        // 高级选项折叠为三级菜单，保持默认行为最优且主设置页清爽
+        let advMenu = NSMenu()
+        let scopeMenu = NSMenu()
+        for option in [TriggerScope.anyApp, .typelessAndDoubao, .typelessOnly] {
+            let s = addItem(
+                to: scopeMenu, option.label, #selector(selectTriggerScope(_:)),
+                checked: prefs.triggerScope == option)
+            s.representedObject = option.rawValue
+        }
+        addItem(to: advMenu, "触发范围").submenu = scopeMenu
+        addItem(
+            to: advMenu, "未待命时自动隐藏虚拟声卡（自动退回电脑麦）",
+            #selector(toggleAutoHideVirtualMic), checked: prefs.autoHideVirtualMic)
+        addItem(to: advMenu, "听写后自动清理设备录音", #selector(toggleAutoCleanup), checked: prefs.autoCleanup)
+        addItem(to: advMenu, "连接后自动开启待命", #selector(toggleAutoArm), checked: prefs.autoArmOnConnect)
+        addItem(to: advMenu, "显示屏幕顶部浮窗", #selector(toggleFloatingHud), checked: prefs.showFloatingHud)
+        addItem(
+            to: advMenu, "允许未经实测的固件版本（实验）",
+            #selector(toggleAllowUnverifiedFirmware), checked: prefs.allowUnverifiedFirmware)
+        advMenu.addItem(.separator())
         let sysIn = AudioInventory.label(kAudioHardwarePropertyDefaultInputDevice)
+        addItem(to: advMenu, "系统默认输入：\(sysIn)")
+        if link == nil {
+            addItem(to: advMenu, "重新查找录音豆", #selector(rescanAll))
+            if AudioInventory.driverInstalled && routeProbeUntil == 0 {
+                addItem(to: advMenu, "检查输入通道（不连接录音豆）", #selector(probe))
+            }
+        }
+        addItem(to: sub, "高级选项").submenu = advMenu
+
+        sub.addItem(.separator())
         let drvTag =
             !AudioInventory.driverInstalled
             ? "声卡未安装"
             : (driver == nil
                 ? "声卡已自动隐藏"
                 : (AudioInventory.safe(driver!) ? "声卡就绪" : "声卡冲突"))
-        item("系统输入：\(sysIn) · \(drvTag)")
+        if let link, !link.firmware.isEmpty {
+            let bindTag = link.authState == .authenticated ? "已绑定" : (link.needsBind ? "未鉴权" : "免鉴权")
+            let boxTag = link.boxBattery.isEmpty ? "" : " · 盒 \(link.boxBattery)"
+            addItem(to: sub, "固件 \(link.firmware) · \(bindTag)\(boxTag) · \(drvTag)")
+        } else {
+            let saved = BindingStore().load() != nil
+            addItem(to: sub, "\(saved ? "未连接 · 已保存绑定" : "未连接 · 尚未绑定") · \(drvTag)")
+        }
 
         sub.addItem(.separator())
-        if link == nil {
-            item("重新查找录音豆", #selector(rescanAll))
-            if AudioInventory.driverInstalled && routeProbeUntil == 0 {
-                item("检查输入通道（不连接录音豆）", #selector(probe))
-            }
-        }
-        item("打开本地会议导出目录", #selector(openExportFolder))
+        addItem(to: sub, "打开本地会议导出目录", #selector(openExportFolder))
         if let link, link.ready, link.hasSavedBinding, !keepLive, !keepLiveStopping, job == nil,
             !link.isExporting, !uploadingMinutes
         {
-            item("解绑本机（切回原手机 App）…", #selector(unbindDevice))
+            addItem(to: sub, "解绑本机（切回原手机 App）…", #selector(unbindDevice))
         }
-        item("使用说明（0.5）", #selector(help))
+        addItem(to: sub, "使用说明（0.5.2）", #selector(help))
         return sub
     }
 
@@ -468,15 +471,15 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         syncVirtualMicVisibility()
     }
 
-    @objc private func toggleAutoKeepLiveAfterSpeech() {
-        prefs.autoKeepLiveAfterSpeech.toggle()
-        prefsStore.save(prefs)
-    }
-
-    @objc private func selectKeepLiveIdleMinutes(_ item: NSMenuItem) {
-        guard let mins = item.representedObject as? Int else { return }
-        prefs.keepLiveIdleMinutes = max(0, mins)
-        prefs.keepLiveIdleAutoOff = prefs.keepLiveIdleMinutes > 0
+    @objc private func selectHotStandbyMode(_ item: NSMenuItem) {
+        guard let value = item.representedObject as? Int else { return }
+        if value < 0 {
+            prefs.autoKeepLiveAfterSpeech = false
+        } else {
+            prefs.autoKeepLiveAfterSpeech = true
+            prefs.keepLiveIdleMinutes = value
+            prefs.keepLiveIdleAutoOff = value > 0
+        }
         prefsStore.save(prefs)
         if keepLive && keepLiveReady && !keepLiveGateOpen {
             display("极速热待命（\(keepLiveIdleLabel)）")
@@ -903,9 +906,9 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             音频将无损封装为标准 OGG (Opus) 存入纯本地目录（不同步 iCloud）：
             \(ExportStorage.directory.path)
 
-            • 勾选上传飞书妙记后，妙记创建成功会自动清理本机临时文件（仅本地导出或上传失败时保留）。
-            • Wi-Fi 热点快传：速度快 10 倍以上，适合长会议（开启后会临时断开蓝牙并借用 Mac 的 Wi-Fi 网卡连入录音豆热点；约 8–12 秒自动连接，传完后自动切回蓝牙；若 35 秒无人连入设备会自动关闭热点）。
-            • 蓝牙导出：不切换 Wi-Fi、不断蓝牙，适合 2 分钟以内录音或不便切网的场景。
+            • 导出完成后可直接点击「打开飞书妙记网页上传」拖入浏览器（免配置，支持所有飞书账号）；如本机已配置 lark-cli 也可勾选自动上传。
+            • Wi-Fi 热点快传：速度快 10 倍以上，适合长会议（开启后会临时断开蓝牙并借用 Mac Wi-Fi 连入录音豆热点，传完自动切回蓝牙）。
+            • 蓝牙导出：不切 Wi-Fi、不断蓝牙，适合 2 分钟以内短录音。
             """
         let wifiBox = NSButton(
             checkboxWithTitle: "使用 Wi-Fi 热点快传（推荐 2 分钟以上长会议）", target: nil, action: nil)
@@ -913,7 +916,9 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wifiBox.sizeToFit()
 
         let uploadBox = NSButton(
-            checkboxWithTitle: hasCLI ? "导出后自动上传到飞书妙记（可选扩展）" : "可选扩展：未检测到 lark-cli，仅导出本地 OGG",
+            checkboxWithTitle: hasCLI
+                ? "导出后通过 lark-cli 自动创建飞书妙记（进阶）"
+                : "仅导出本地 OGG（导出后可一键打开飞书妙记网页拖入）",
             target: nil, action: nil)
         uploadBox.state = hasCLI ? .on : .off
         uploadBox.isEnabled = hasCLI
@@ -1234,17 +1239,14 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 : "（含 \(exported.highlightOffsetsMs.count) 处双击重点）"
             guard shouldUpload else {
                 hint.hide()
-                NSWorkspace.shared.activateFileViewerSelecting([oggURL])
-                if let bean, self.link === bean, bean.ready {
-                    display("已导出 OGG\(highlightNote)：\(oggURL.lastPathComponent)")
-                    askDeleteExportedClip(exported.clip, on: bean)
-                    if restoreArmed, self.link?.ready == true { armStandby(interactive: false) }
-                } else if fromWifi && self.link == nil {
-                    display("已导出 OGG\(highlightNote)，正在自动重连蓝牙…")
-                    schedulePostWifiReconnect(delay: 3.0, restoreArmed: restoreArmed)
-                } else {
-                    display("已导出 OGG\(highlightNote)：\(oggURL.lastPathComponent)")
-                }
+                presentLocalExportDoneAlert(
+                    oggURL: oggURL,
+                    clip: exported.clip,
+                    highlightNote: highlightNote,
+                    on: bean,
+                    fromWifi: fromWifi,
+                    restoreArmed: restoreArmed
+                )
                 return
             }
             uploadingMinutes = true
@@ -1269,12 +1271,17 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                             self.display("上传失败，本地 OGG 已保存")
                             NSApp.activate(ignoringOtherApps: true)
                             let failAlert = NSAlert()
-                            failAlert.messageText = "上传飞书妙记失败（本地文件已保存）"
+                            failAlert.messageText = "自动上传飞书妙记失败（本地音频已保存）"
                             failAlert.informativeText =
-                                "\(err.localizedDescription)\n\n音频已完整保存在：\n\(oggURL.path)"
+                                "\(err.localizedDescription)\n\n音频已完整保存在：\n\(oggURL.path)\n\n可直接点「打开飞书妙记网页上传」，把访达选中的文件拖入浏览器即可。"
+                            failAlert.addButton(withTitle: "打开飞书妙记网页上传")
                             failAlert.addButton(withTitle: "在访达中显示")
                             failAlert.addButton(withTitle: "关闭")
-                            if failAlert.runModal() == .alertFirstButtonReturn {
+                            let resp = failAlert.runModal()
+                            if resp == .alertFirstButtonReturn {
+                                NSWorkspace.shared.open(Self.feishuMinutesHomeURL)
+                                NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+                            } else if resp == .alertSecondButtonReturn {
                                 NSWorkspace.shared.activateFileViewerSelecting([oggURL])
                             }
                         case .success(let res):
@@ -1316,21 +1323,21 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 )
             }
 
-            if let softApIP, WifiNetwork.isOnSoftApSubnet(deviceIP: softApIP) {
-                exportProgress = "快传完成，等待 Mac 切回原 Wi-Fi 后上传妙记…"
+            if let softApIP, !WifiNetwork.hasNormalNetwork(excludingSoftApIP: softApIP) {
+                exportProgress = "快传完成，等待 Mac 切回正常网络后上传妙记…"
                 display(exportProgress!)
-                hint.show("快传完成，等待 Mac 切回原网络后自动上传飞书妙记…", color: .systemBlue)
-                let deadline = uptime() + 25
-                let forceLeaveAt = uptime() + 6
+                hint.show("快传完成，等待 Mac 切回正常网络后自动上传飞书妙记…", color: .systemBlue)
+                let deadline = uptime() + 45
+                let forceLeaveAt = uptime() + 4
                 var forcedLeave = false
                 let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] t in
                     guard let self else {
                         t.invalidate()
                         return
                     }
-                    if !WifiNetwork.isOnSoftApSubnet(deviceIP: softApIP) {
+                    if WifiNetwork.hasNormalNetwork(excludingSoftApIP: softApIP) {
                         t.invalidate()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { runUpload() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { runUpload() }
                     } else if !forcedLeave && uptime() >= forceLeaveAt {
                         forcedLeave = true
                         WifiNetwork.leaveSoftApIfNeeded(deviceIP: softApIP)
@@ -1339,11 +1346,15 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         self.uploadingMinutes = false
                         self.exportProgress = nil
                         self.hint.hide()
-                        self.display("快传已保存，请切回原 Wi-Fi 后手动上传")
-                        NSWorkspace.shared.activateFileViewerSelecting([oggURL])
-                        if fromWifi && self.link == nil {
-                            self.schedulePostWifiReconnect(delay: 2.0, restoreArmed: restoreArmed)
-                        }
+                        self.presentLocalExportDoneAlert(
+                            oggURL: oggURL,
+                            clip: exported.clip,
+                            highlightNote: highlightNote,
+                            on: bean,
+                            fromWifi: fromWifi,
+                            restoreArmed: restoreArmed,
+                            extraNote: "未检测到 Mac 切回正常网络，已跳过自动上传；联网后点击下方按钮拖入飞书妙记即可。"
+                        )
                     }
                 }
                 RunLoop.main.add(timer, forMode: .common)
@@ -1358,6 +1369,43 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else if fromWifi && self.link == nil {
                 schedulePostWifiReconnect(delay: 2.0, restoreArmed: restoreArmed)
             }
+        }
+    }
+
+    private func presentLocalExportDoneAlert(
+        oggURL: URL, clip: Clip, highlightNote: String, on bean: Recorder?,
+        fromWifi: Bool, restoreArmed: Bool, extraNote: String? = nil
+    ) {
+        let statusLine =
+            fromWifi && self.link == nil
+            ? "已导出 OGG\(highlightNote)，正在自动重连蓝牙…"
+            : "已导出 OGG\(highlightNote)：\(oggURL.lastPathComponent)"
+        display(statusLine)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "会议录音已导出到本地\(highlightNote)"
+        let prefix = extraNote.map { "\($0)\n\n" } ?? ""
+        alert.informativeText = """
+            \(prefix)文件位置：
+            \(oggURL.path)
+
+            点击「打开飞书妙记网页上传」会同时打开浏览器并高亮选中此文件，直接拖入页面即可生成妙记（免配置，支持所有飞书账号）。
+            """
+        alert.addButton(withTitle: "打开飞书妙记网页上传")
+        alert.addButton(withTitle: "在访达中显示")
+        alert.addButton(withTitle: "完成")
+        let choice = alert.runModal()
+        if choice == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(Self.feishuMinutesHomeURL)
+            NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+        } else if choice == .alertSecondButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting([oggURL])
+        }
+        if let bean, self.link === bean, bean.ready {
+            askDeleteExportedClip(clip, on: bean)
+            if restoreArmed, self.link?.ready == true { armStandby(interactive: false) }
+        } else if fromWifi && self.link == nil {
+            schedulePostWifiReconnect(delay: 2.5, restoreArmed: restoreArmed)
         }
     }
 

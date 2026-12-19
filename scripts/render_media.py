@@ -32,6 +32,7 @@ LOCAL_MEDIA_DIR = ROOT / "build" / "media"
 
 STATIC_CARDS = [
     ("hero-overview.html", "hero-overview.png", 1600, 900),
+    ("step-open-app.html", "step-open-app.png", 1600, 760),
     ("step-bind.html", "step-bind.png", 1600, 760),
     ("step-autoswitch.html", "step-autoswitch.png", 1600, 760),
     ("step-menu-tour.html", "step-menu-tour.png", 1600, 900),

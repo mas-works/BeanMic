@@ -104,6 +104,16 @@ enum WifiNetwork {
         sharesSubnet(deviceIP: deviceIP, localIPs: localIPv4Addresses())
     }
 
+    // 校验已离开设备热点网段且至少存在一个非链路本地（非 169.254.x.x）的正常 IPv4 地址，
+    // 确保 Wi-Fi 切回普通网络拿到有效 IP 后再调用外部上传命令。
+    static func hasNormalNetwork(excludingSoftApIP deviceIP: String, localIPs: [String]? = nil) -> Bool {
+        let ips = localIPs ?? localIPv4Addresses()
+        guard !sharesSubnet(deviceIP: deviceIP, localIPs: ips) else { return false }
+        return ips.contains { ip in
+            !ip.hasPrefix("169.254.") && !ip.hasPrefix("127.")
+        }
+    }
+
     // 仅在快传取消或失败且 Wi-Fi 仍停留在录音豆热点网段时，主动触发 802.11 断开：
     // 1) 让 Mac 立即切回原 Wi-Fi；2) 让设备收到 disassoc 后约 5 秒关闭热点并恢复蓝牙广播。
     static func leaveSoftApIfNeeded(deviceIP: String) {

@@ -1,4 +1,5 @@
 build/
+.impeccable/
 __pycache__/
 *.pyc
 .DS_Store

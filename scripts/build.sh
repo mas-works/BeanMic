@@ -74,6 +74,29 @@ build_app() {
     echo "构建完成    $app（架构：$arch，签名：$sign_identity）"
 }
 
+build_pkg() {
+    build_app
+    local version="${BEANMIC_PKG_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)}"
+    local out="${BEANMIC_PKG_OUT:-build/BeanMic-v${version}-macos-${arch}.pkg}"
+    local stage="build/pkg-root"
+    local plist="build/pkg-components.plist"
+    rm -rf "$stage" "$plist" "$out"
+    mkdir -p "$stage"
+    ditto "build/BeanMic.app" "$stage/BeanMic.app"
+    /usr/bin/pkgbuild --analyze --root "$stage" "$plist" >/dev/null
+    # 禁止安装器重定位到 ~/Downloads 里的旧副本，强制固定安装进 /Applications/BeanMic.app。
+    /usr/bin/plutil -replace 0.BundleIsRelocatable -bool NO "$plist"
+    /usr/bin/pkgbuild \
+        --root "$stage" \
+        --component-plist "$plist" \
+        --identifier "io.github.mas-works.beanmic.pkg" \
+        --version "$version" \
+        --install-location "/Applications" \
+        "$out" >/dev/null
+    rm -rf "$stage" "$plist"
+    echo "打包完成    $out"
+}
+
 case "${1:-app}" in
 test)
     xcrun swiftc "${flags[@]}" -D OFFLINE_TEST "${test_sources[@]}" "$opus/lib/libopus.a" -o build/BeanMicTests
@@ -81,6 +104,9 @@ test)
     ;;
 app)
     build_app
+    ;;
+pkg)
+    build_pkg
     ;;
 install)
     build_app
@@ -92,7 +118,7 @@ install)
     echo "已安装      $dest"
     ;;
 *)
-    echo "用法   ./scripts/build.sh [app|test|install]"
+    echo "用法   ./scripts/build.sh [app|pkg|test|install]"
     exit 2
     ;;
 esac

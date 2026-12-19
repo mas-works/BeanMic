@@ -21,14 +21,16 @@ jobs:
       - name: Run full verification and build
         run: ./scripts/verify.sh
 
-      - name: Package BeanMic.app zip and SHA256SUMS
+      - name: Package BeanMic .pkg installer, .zip archive and SHA256SUMS
         env:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
-          archive="release-assets/BeanMic-${TAG}-macos-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent build/BeanMic.app "$archive"
-          (cd release-assets && shasum -a 256 "BeanMic-${TAG}-macos-arm64.zip" > SHA256SUMS.txt)
+          pkg_name="BeanMic-${TAG}-macos-arm64.pkg"
+          zip_name="BeanMic-${TAG}-macos-arm64.zip"
+          BEANMIC_PKG_VERSION="${TAG#v}" BEANMIC_PKG_OUT="release-assets/${pkg_name}" ./scripts/build.sh pkg
+          ditto -c -k --sequesterRsrc --keepParent build/BeanMic.app "release-assets/${zip_name}"
+          (cd release-assets && shasum -a 256 "${pkg_name}" "${zip_name}" > SHA256SUMS.txt)
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
 
@@ -40,22 +42,19 @@ jobs:
           cat > release-notes.md <<'EOF'
           ## BeanMic ${TAG}（Apple Silicon macOS 15.0+）
 
-          ### 直接安装步骤（免编译、免装 Homebrew / Xcode）
+          ### 3 步直装（免编译、免拖拽、免敲终端命令）
 
           1. **先安装独立虚拟声卡（首次只需装一次）**：下载并安装上游通用驱动包 [RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)（独立 GPL-3.0 组件）。
-          2. **下载并解压本页附件** `BeanMic-${TAG}-macos-arm64.zip`，将 `BeanMic.app` 拖入「应用程序（`/Applications`）」。
-          3. **首次放行**：因免费开源版未做 Apple 公证，打开「终端」执行：
-             ```bash
-             xattr -cr /Applications/BeanMic.app
-             ```
-          4. 双击打开 **BeanMic**，允许蓝牙权限后按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成绑定与使用。
+          2. **双击安装本页的 `BeanMic-${TAG}-macos-arm64.pkg`**：一路点「继续 / 安装」，会自动装进「应用程序（`/Applications/BeanMic.app`）」，无需手动拖拽。
+          3. **首次打开放行（纯点鼠标）**：免费开源版未做 Apple 公证，打开安装包或应用时若系统提示「无法验证」，点 **「完成」** → 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** 即可（备用命令：`xattr -cr /Applications/BeanMic.app`）。
+          4. 允许蓝牙权限后，按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成 05.00 充电盒按键绑定即可开始使用。
 
-          > **说明**：Intel Mac 或 macOS 14.2+ 用户请参考 README 中的「从源码编译」折叠说明。
+          > **说明**：本页同时提供便携 `.zip` 包；Intel Mac 或 macOS 14.2+ 用户请参考 README 中的「从源码编译」折叠说明。
           EOF
-          # 展开 release-notes 中的 ${TAG}
           sed -i '' "s/\${TAG}/${TAG}/g" release-notes.md
 
           gh release create "$TAG" \
+            "release-assets/BeanMic-${TAG}-macos-arm64.pkg" \
             "release-assets/BeanMic-${TAG}-macos-arm64.zip" \
             "release-assets/SHA256SUMS.txt" \
             --title "BeanMic ${TAG}" \

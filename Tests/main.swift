@@ -925,6 +925,20 @@ func checkV04Optimizations() throws {
     let expData = Data("{\"allowUnverifiedFirmware\":true}".utf8)
     let expDecoded = try JSONDecoder().decode(AppPrefs.self, from: expData)
     expect(expDecoded.allowUnverifiedFirmware, "可持久化开启未实测固件实验开关")
+
+    // Wi-Fi 快传后网络恢复判定：仅在离开热点网段且获得正常非链路本地 IP 后才允许调用外部上传
+    expect(
+        !WifiNetwork.hasNormalNetwork(excludingSoftApIP: "192.168.43.1", localIPs: ["192.168.43.2"]),
+        "仍在设备热点网段时不视为恢复正常网络")
+    expect(
+        !WifiNetwork.hasNormalNetwork(excludingSoftApIP: "192.168.43.1", localIPs: ["169.254.12.34"]),
+        "仅有链路本地地址时不视为恢复正常网络")
+    expect(
+        !WifiNetwork.hasNormalNetwork(excludingSoftApIP: "192.168.43.1", localIPs: []),
+        "无有效 IPv4 地址时不视为恢复正常网络")
+    expect(
+        WifiNetwork.hasNormalNetwork(excludingSoftApIP: "192.168.43.1", localIPs: ["10.20.30.40"]),
+        "离开热点且获得正常局域网 IP 后允许自动上传")
     print("通过    0.5 偏好持久化、虚拟声卡自动显隐策略、固件兼容策略、快速开录通道、长会话安全清理与 Wi-Fi SoftAP/WSS 协议")
 }
 

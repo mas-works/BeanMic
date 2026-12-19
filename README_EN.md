@@ -20,18 +20,26 @@
 
 ## Install in 3 Minutes
 
-### Download Prebuilt App (Recommended — No Xcode or Homebrew Needed)
+### Double-Click Installer (Recommended — No Xcode, Homebrew, or Terminal Needed)
+
+![Install BeanMic pkg and click Open Anyway in System Settings Privacy and Security on first launch](docs/assets/step-open-app.png)
 
 1. **Install the Virtual Audio Driver (One-Time)**:
    Download and run the upstream universal installer (GPL-3.0, Apple Silicon + Intel):
    👉 **[RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)**
-2. **Download BeanMic**:
-   Grab `BeanMic-vX.Y.Z-macos-arm64.zip` from **[Releases](https://github.com/mas-works/BeanMic/releases/latest)**, unzip, and drag **`BeanMic.app`** into `/Applications`.
-3. **Allow Unsigned Open-Source App & Launch**:
-   ```bash
-   xattr -cr /Applications/BeanMic.app
-   ```
-   Launch **BeanMic** and grant Bluetooth permission.
+2. **Double-Click `BeanMic` Installer**:
+   Download **`BeanMic-vX.Y.Z-macos-arm64.pkg`** from **[Releases](https://github.com/mas-works/BeanMic/releases/latest)** and follow the installer prompts—it automatically installs into `/Applications/BeanMic.app`.
+3. **Allow Unsigned Open-Source App (Point & Click)**:
+   If macOS warns that it cannot verify the installer or app, click **Done** → open **System Settings → Privacy & Security** → scroll to the bottom and click **Open Anyway**, then grant Bluetooth permission.
+
+<details>
+<summary><strong>Fallback if macOS does not show "Open Anyway"</strong></summary>
+
+```bash
+xattr -cr /Applications/BeanMic.app
+```
+
+</details>
 
 <details>
 <summary><strong>Developers / Intel Mac / macOS 14.2+: Build from Source</strong></summary>
@@ -65,7 +73,7 @@ Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus`
 
    ![BeanMic menu with battery status, standby controls, meeting recordings, Bluetooth disconnect and settings](docs/assets/step-menu-tour.png)
 
-5. **Offline Meetings & Unbinding**: Record meetings offline with the physical button, then turn off **Hot Standby** before exporting via **Meeting Recordings** (Wi-Fi SoftAP fast transfer or BLE; grant macOS Local Network permission on first Wi-Fi transfer). Whenever you want to return the device to the mobile Feishu app, use **Settings & More → Unbind**.
+5. **Offline Meetings, Feishu Minutes & Unbinding**: Record meetings offline with the physical button, then turn off **Hot Standby** before exporting via **Meeting Recordings** (Wi-Fi SoftAP fast transfer or BLE; grant macOS Local Network permission on first Wi-Fi transfer). After exporting to local `.ogg`, click **Open Feishu Minutes Web Upload** to open Feishu Minutes and reveal the exported file in Finder for drag-and-drop upload (works for every account with zero setup; advanced users with `lark-cli` logged in can also auto-upload). Whenever you want to return the device to the mobile Feishu app, use **Settings & More → Unbind**.
 
 ---
 
