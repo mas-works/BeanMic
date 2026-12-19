@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "BeanMic";
+"CFBundleName" = "BeanMic";
+"NSBluetoothAlwaysUsageDescription" = "Connect to your Bluetooth voice recorder to stream live audio locally. BeanMic never uploads audio without your action.";
+"NSLocalNetworkUsageDescription" = "Connect to the recorder's local Wi-Fi hotspot (192.168.43.1) for fast offline meeting export.";

@@ -440,7 +440,8 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         {
             addItem(to: sub, "解绑本机（切回原手机 App）…", #selector(unbindDevice))
         }
-        addItem(to: sub, "使用说明（0.5.2）", #selector(help))
+        let appVer = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.5"
+        addItem(to: sub, "使用说明（\(appVer)）", #selector(help))
         return sub
     }
 

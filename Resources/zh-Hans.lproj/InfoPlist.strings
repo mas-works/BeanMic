@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "豆麦";
+"CFBundleName" = "豆麦";
+"NSBluetoothAlwaysUsageDescription" = "按你的选择连接蓝牙录音设备并接收实时音频流，豆麦不会擅自上传音频。";
+"NSLocalNetworkUsageDescription" = "用于连接设备自建 Wi-Fi 热点（192.168.43.1）高速导出本机离线录音。";

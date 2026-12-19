@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key>
+<array>
+	<string>en</string>
+	<string>zh-Hans</string>
+</array>
+<key>LSHasLocalizedDisplayName</key><true/>
 <key>CFBundleIdentifier</key><string>io.github.mas-works.beanmic</string>
 <key>CFBundleName</key><string>BeanMic</string>
 <key>CFBundleDisplayName</key><string>BeanMic</string>
 <key>CFBundleExecutable</key><string>BeanMic</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.5.2</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.5.3</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
-<key>NSBluetoothAlwaysUsageDescription</key><string>按你的选择连接蓝牙录音设备并接收实时音频流，BeanMic 不会擅自上传音频。</string>
-<key>NSLocalNetworkUsageDescription</key><string>用于连接设备自建 Wi-Fi 热点（192.168.43.1）高速导出本机离线录音。</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to your Bluetooth voice recorder to stream live audio locally. BeanMic never uploads audio without your action.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to the recorder's local Wi-Fi hotspot (192.168.43.1) for fast offline meeting export.</string>
 </dict></plist>

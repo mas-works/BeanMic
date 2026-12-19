@@ -51,10 +51,15 @@ build_app() {
     local app="build/BeanMic.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     plutil -lint Resources/Info.plist
+    plutil -lint Resources/en.lproj/InfoPlist.strings
+    plutil -lint Resources/zh-Hans.lproj/InfoPlist.strings
     xcrun swiftc "${flags[@]}" -O "${all_sources[@]}" "$opus/lib/libopus.a" -o build/BeanMicCandidate
     cp Resources/Info.plist "$app/Contents/"
     cp Resources/AppIcon.icns "$app/Contents/Resources/"
     cp Resources/GUIDE.txt "$app/Contents/Resources/"
+    rm -rf "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/zh-Hans.lproj"
+    cp -R Resources/en.lproj "$app/Contents/Resources/"
+    cp -R Resources/zh-Hans.lproj "$app/Contents/Resources/"
     if [[ -f "$opus/COPYING" ]]; then
         cp "$opus/COPYING" "$app/Contents/Resources/Opus-LICENSE.txt"
     fi
