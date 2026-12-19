@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>豆麦（BeanMic）· 30 秒上手指南</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;position:relative;font:500 36px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;-webkit-font-smoothing:antialiased;color:#131e30;background:#e3f1ff}
+p,h1{margin:0}
+.wall{position:absolute;inset:0;width:100%;height:100%}
+.title,.badge,.tools,.key,.track,.option,#caption{display:flex;align-items:center}
+.window{position:absolute;left:350px;width:1220px;border-radius:34px;box-shadow:0 36px 85px -20px #17396750,0 8px 20px -8px #253d6420,0 0 0 1px #213c5d40;border:2px solid white;background:linear-gradient(123deg,#fffffffc,#f5f9fff7);overflow:hidden}
+.title{position:relative;height:100px;justify-content:center;font-weight:600;letter-spacing:-.4px;background:#f2f6fa9e;border-bottom:1px solid #ccd5e1}
+.lights{display:flex;gap:10px;align-items:center}
+.lights b{height:18px;width:18px;border-radius:100%;background:#ff6059;box-shadow:inset 0 0 0 1px #a7653c32}
+.lights b:nth-child(2){background:#ffbf2f}.lights b:last-child{background:#28c941}
+.lights{position:absolute;left:36px;gap:14px}
+.lights b{width:23px;height:23px}
+.mic-dialog{position:absolute;width:892px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:30px;background:#fff;color:#121212;box-shadow:0 2px 5px #0002,0 12px 38px #0001;text-align:left;text-autospace:no-autospace}
+.mic-heading{position:relative;padding:42px 48px 32px;border-bottom:2px solid #f3f3f3;font-size:36px;line-height:1.35}
+.mic-heading strong{font-weight:700}
+.close{position:absolute;top:36px;right:36px;color:#484848}
+.mic-heading p{margin-top:14px;font-size:28px;line-height:1.54;font-weight:400;color:#4b4b4b}
+.choices{padding:32px 48px 48px}
+.device{display:flex;align-items:center;justify-content:space-between;height:118px;padding:0 32px;white-space:nowrap;font-size:29px;letter-spacing:-.3px;font-weight:650;border:2px solid #e9e9e9;border-radius:20px}
+.device+.device{margin-top:16px}
+.device p{font-size:24px;color:#777;font-weight:400;margin-top:3px;letter-spacing:0}
+.device .recommended{color:#1657ff}
+.device.chosen{border-color:#131313;background:#eaeaea}
+.meter{display:flex;gap:8px;visibility:hidden}
+.chosen .meter{visibility:visible}
+.meter i{width:12px;height:44px;background:#dedede;border-radius:8px}
+#editor,#export{top:206px;height:575px}
+.badge{position:absolute;top:22px;right:28px;gap:10px;padding:8px 21px;border-radius:40px;font-weight:550;font-size:29px;line-height:40px;color:#405167;background:#e6ebf2}
+.badge.live{color:#0065d5;background:#dfedff}
+.badge.hot{color:#915100;background:#ffefcd}
+.badge.success{background:#d7f7ec;color:#00715f}
+#editor h1{font-size:53px;margin:43px 63px 16px;font-weight:650}
+#note{margin:0 63px;white-space:pre;font-size:48px;line-height:1.54}
+#caret{display:inline-block;height:51px;vertical-align:-9px;background:#097bf7;width:4px;border-radius:2px;margin-left:3px}
+.tools{position:absolute;bottom:42px;left:64px;right:64px;gap:30px;height:86px}
+.key{border-radius:20px;gap:20px;background:linear-gradient(white,#edf1f9);font-size:31px;font-weight:600;padding:0 29px;height:80px;box-shadow:0 7px 0 #b1bed0,0 11px 12px #1f396521;border:2px solid #b7c2d2}
+.key.pressed{box-shadow:0 2px 0 #045fbd;transform:translateY(5px);color:white;background:#097af4;border-color:#006ddd}
+#wave{display:flex;align-items:center;justify-content:space-between;height:94px;flex:1}
+#wave b{width:7px;border-radius:6px;background:#b3c3d7}
+#wave.live b{background:linear-gradient(#239ddf,#116efa)}
+#export{height:590px;top:199px}
+.clip{font-size:45px;letter-spacing:-.6px;font-weight:600;margin:52px 62px 47px}
+.track,.option{gap:18px;font-weight:550;margin:0 62px}
+#percent{margin-left:auto;font-variant-numeric:tabular-nums}
+.track{color:#086adb}
+.rail{height:21px;background:#dce5f1;border-radius:20px;margin:20px 62px 44px;overflow:hidden}
+#progress{height:100%;background:linear-gradient(90deg,#1584ef,#06bab8);border-radius:20px}
+.option{font-size:33px;color:#415067}
+.option svg{color:#057ae9}
+.option{height:69px}
+.option strong{background:linear-gradient(#1688fc,#086ce3);color:white;padding:13px 27px;border-radius:17px;font-weight:600}
+.option span{margin-left:8px}
+.alternative{margin:26px 62px 0;color:#536279;font-size:29px}
+.done .badge{background:#dcf8ee;color:#00765d}
+#caption{position:absolute;left:50%;transform:translateX(-50%);bottom:69px;justify-content:center;font-size:40px;line-height:1.35;font-weight:550;letter-spacing:.25px;color:white;border-radius:56px;background:#11223cea;box-shadow:0 10px 28px #0f2f5e1f;padding:21px 46px;white-space:nowrap}
+#pointer,#pulse{position:absolute;pointer-events:none}
+#pointer{filter:drop-shadow(0 3px 3px #08162770);transform-origin:4px 4px}
+#pulse{width:92px;height:92px;margin:-46px 0 0 -46px;box-shadow:0 0 0 3px #fff9;border:6px solid #0a71ea;border-radius:50%;background:#2892ff30}
+[hidden]{display:none!important}
+
+/* 全片共用同一张桌面，进度条和字幕始终固定。 */
+body{background:linear-gradient(135deg,#fbfdff,#ddebff);letter-spacing:-.4px}
+.wall{opacity:.51}
+h2,h3{margin:0;line-height:1.22;letter-spacing:-1.6px}
+h2{font-size:63px}h3{font-size:45px}
+#journey{position:absolute;left:112px;right:112px;top:43px;display:flex;height:94px;align-items:center;padding:0 46px;border-radius:50px;background:#ffffffd9;border:2px solid white;box-shadow:0 9px 28px #1630520d;color:#526780;z-index:4}
+#journey .step{display:flex;align-items:center;gap:14px;font-size:32px;font-weight:600;white-space:nowrap}
+.step b{width:51px;height:51px;display:grid;place-items:center;background:#e8eff7;border-radius:50%;font-size:28px}
+#journey .active{color:#0066d9}
+.active b{color:white;background:linear-gradient(145deg,#339dff,#086de4);box-shadow:0 4px 12px #006de64a}
+#journey .past{color:#007960}
+.past b{color:white;background:#069e87}
+.link{height:4px;border-radius:4px;background:#d9e4f3;flex:1;margin:0 33px;position:relative}
+.link:after{content:"";position:absolute;width:13px;height:13px;border-top:3px solid #a3b6ca;border-right:3px solid #a3b6ca;transform:rotate(45deg);right:0;top:-6px}
+.link i{height:4px;display:block;border-radius:4px;background:linear-gradient(90deg,#0877ef,#00ab9e)}
+.scene{position:absolute;inset:0;transform-origin:50% 48%}
+#caption{bottom:62px;font-size:43px;min-height:96px;z-index:5}
+#pointer,#pulse{z-index:6}
+.flair{font-size:31px;font-weight:600;letter-spacing:.2px;color:#0769d7;display:flex;gap:13px;align-items:center;margin-bottom:18px}
+.muted{color:#3e536e;font-size:34px;line-height:1.6}
+.logo{display:block;width:146px}
+#introCopy{position:absolute;top:223px;left:138px}
+#brand{display:flex;align-items:center;gap:18px;font-size:63px;font-weight:730;margin:0 0 36px -14px;letter-spacing:-2px}
+#brand span{font-size:46px;letter-spacing:-1.6px;color:#4c6380;font-weight:550;margin-left:6px}
+#intro h2{font-size:62px;line-height:1.3}
+#heroTitle{font-weight:760;font-size:151px;line-height:1.19;letter-spacing:-7px;margin:4px 0 31px -7px;background:linear-gradient(112deg,#105bd2,#058bec 45%,#00a892);background-clip:text;color:transparent}
+#heroModel{font-size:35px;font-weight:550;color:#354c68}
+#duo{position:absolute;left:925px;top:180px;width:896px;overflow:visible}
+#installObject{position:absolute;left:120px;top:231px;width:595px;text-align:center}
+#download,#installed{position:absolute;inset:0 0 auto}
+#box{width:344px;display:block;margin:auto}
+#download h2,#installed h2{font-size:54px}
+#download p,#installed p{margin-top:20px;font-size:31px;line-height:1.45}
+#installed .logo{margin:5px auto 0;width:332px}
+#installPanel{left:768px;top:233px;width:1004px;height:555px}
+#installPanel .title{font-size:34px}
+.sheet{position:absolute;inset:100px 0 0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:8px 50px}
+.sheet p,.macBox p{font-size:32px;color:#475569;margin:15px 0;line-height:1.46}
+.buttons{display:flex;gap:25px;margin-top:28px}
+.btn{font-size:33px;line-height:1.3;text-align:center;padding:14px 39px;min-width:236px;font-weight:550;color:#131e30;background:#e4e9ef;border-radius:18px;box-shadow:inset 0 1px 0 #10234207}
+.focus{outline:5px solid #0a79ef;outline-offset:3px}
+.primary{color:white;background:linear-gradient(#208aff,#006ae4);box-shadow:0 5px 14px #276abc28}
+#security .btn{margin-top:25px}
+#confirm .btn{padding:13px 20px}
+#installation .rail{width:78%;margin:31px auto 12px}
+#fillInstall{height:100%;background:linear-gradient(90deg,#1394ff,#0368e4)}
+#installStep{color:#0669d8;font-size:32px;font-weight:600}
+#installLabel{font-size:40px}
+#installerNext{margin-top:26px}
+#bindArt{width:795px;height:696px;position:absolute;left:950px;top:165px;overflow:visible}
+#phone{position:absolute;width:366px;height:648px;left:340px;top:190px;border-radius:61px;border:11px solid #161c26;background:linear-gradient(#fff,#f0f4fb);box-shadow:0 0 0 3px #8b95a5,0 26px 55px -12px #17335654;text-align:center;padding:76px 20px 0}
+#phone:before,#phone:after{content:"";width:106px;height:25px;background:#13161a;border-radius:20px;position:absolute;top:15px;left:50%;transform:translateX(-50%)}
+#phone:after{width:140px;height:7px;top:auto;bottom:14px}
+#phone h3{font-size:34px}
+#phone svg.mini{width:191px;height:196px;margin-top:12px;overflow:visible}
+#synced{display:flex;gap:9px;align-items:center;justify-content:center;font-size:29px;color:#007a62;font-weight:600}
+#unbind{color:#d93341;background:white;font-weight:650;border-radius:22px;box-shadow:0 9px 24px #192d4c22;position:absolute;top:445px;left:50%;transform:translateX(-50%);width:434px;padding:23px 10px}
+#unbind.confirmed{color:#08795f}
+#bindIntro{position:absolute;left:980px;top:356px}
+#bindIntro p{margin-top:21px}
+#pair{position:absolute;left:150px;top:271px;width:772px}
+#pair h2{margin-bottom:29px}
+.macBox{background:#ffffffec;border:2px solid white;border-radius:30px;box-shadow:0 20px 43px -11px #16345640,0 0 0 1px #8396ac40;padding:37px 42px}
+.connectionHint{display:flex;align-items:center;gap:21px;font-size:32px;font-weight:550}
+.connectionHint svg{color:#076edb}
+#bindStart{margin-top:27px;display:inline-block}
+#waiting{position:absolute;top:305px;left:156px}
+#countdown{font-size:125px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-6px;color:#086ce3}
+#countdown small{font-size:51px;margin-left:18px}
+#paired{position:absolute;left:156px;top:204px;width:805px}
+#paired h2{margin-top:88px}
+#paired .macBox{display:flex;align-items:center;gap:25px;margin-top:34px;padding:28px}
+#paired .logo{width:112px}
+#paired strong{font-size:36px}
+#paired p{margin:8px 0 0;color:#00785e}
+#caseLabel{position:absolute;left:1442px;top:726px;color:#064ea9;font-size:31px;border-radius:30px;padding:9px 25px;background:white;font-weight:600;box-shadow:0 4px 14px #10325d19}
+#micCopy{position:absolute;left:146px;top:337px;width:666px}
+#micCopy h2{font-size:66px}
+#micHint{margin:22px 0 36px;font-size:32px}
+#micDialog{left:1333px;top:517px;box-shadow:0 27px 65px -14px #14346245,0 0 0 1px #2949762a}
+#micState{display:inline-flex;gap:16px;align-items:center;background:#ffffffce;border-radius:39px;padding:15px 26px;color:#0a6cce;font-weight:600;font-size:32px;box-shadow:0 4px 9px #233d6612}
+#editor{top:224px}
+#export{left:662px;top:230px;width:1166px}
+#export .alternative{font-size:28px}
+#recorder{position:absolute;width:538px;height:550px;top:209px;left:78px;overflow:visible}
+#recordStatus{position:absolute;top:733px;left:104px;width:511px;justify-content:center;display:flex;gap:15px;align-items:center;font-weight:600;font-size:37px}
+#recordStatus span{width:20px;height:20px;border-radius:50%;background:#f94a45;box-shadow:0 0 0 9px #ff4c4724}
+#meetingCopy{position:absolute;left:903px;top:385px}
+#meetingCopy p{margin-top:24px}
+#end{text-align:center}
+#end .logo{width:325px;margin:165px auto 0}
+#end h2{font-size:90px;letter-spacing:-2.2px}
+#end p{font-size:46px;letter-spacing:-1.1px;margin:38px 0 0;font-weight:600}
+#end span{color:#0767cf}
+#end small{font-size:32px;color:#485e79;display:block;margin-top:30px}
+#pointer{top:0;left:0}
+#micIcon{display:flex}
+#micDialog{line-height:1.35}
+#installLabel{margin-top:15px}
+</style>
+</head>
+<body>
+<svg class="wall" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2=".92" y2="1">
+      <stop stop-color="#c0dfff"/><stop offset=".47" stop-color="#e3f4ff"/><stop offset="1" stop-color="#849dfa"/>
+    </linearGradient>
+    <linearGradient id="sea" x1=".9" x2=".27" y2="1">
+      <stop stop-color="#c7faff"/><stop offset=".43" stop-color="#87c2fd"/><stop offset="1" stop-color="#608df5"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".23">
+      <stop stop-color="#effbff"/><stop offset=".55" stop-color="#93d9ff"/><stop offset=".9" stop-color="#507add"/><stop offset="1" stop-color="#7887e8"/>
+    </linearGradient>
+    <linearGradient id="mist" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#cde7ff"/><stop offset=".65" stop-color="#d4f3ff"/><stop offset="1" stop-color="#83c4fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <path d="M0 594C501 416 1078 669 1600 54V900H0Z" fill="url(#sea)"/>
+  <path d="M0 160C283 727 884 896 1600 335V900H0Z" fill="url(#ridge)"/>
+  <path d="M0 398C405 542 455 895 1350 900H0Z" fill="url(#mist)"/>
+  <path d="M430 900C1073 869 1379 632 1600 378V900Z" fill="url(#sea)" opacity=".77"/>
+</svg>
+
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pearl" x1="0" y1=".36" x2="1" y2=".68">
+      <stop stop-color="#fff"/><stop offset=".24" stop-color="#f2f3f5"/>
+      <stop offset=".71" stop-color="#e4e6e9"/><stop offset="1" stop-color="#c7cdd6"/>
+    </linearGradient>
+    <linearGradient id="edge" y1=".7" x2="1" y2=".38">
+      <stop stop-color="#c2c7d3"/><stop offset=".12" stop-color="#969caa"/>
+      <stop offset=".42" stop-color="#6b7384"/><stop offset=".58" stop-color="#444c5d"/>
+      <stop offset=".71" stop-color="#687081"/><stop offset=".94" stop-color="#a5adbc"/><stop offset="1" stop-color="#d6dbe2"/>
+    </linearGradient>
+    <linearGradient id="bottom">
+      <stop stop-color="#bdc4d0"/><stop offset=".14" stop-color="#737a88"/>
+      <stop offset=".32" stop-color="#949aa4"/><stop offset=".68" stop-color="#777e8b"/><stop offset="1" stop-color="#424858"/>
+    </linearGradient>
+    <linearGradient id="collar" x1=".11" y1=".7" x2=".91" y2=".12">
+      <stop stop-color="#d6d9df"/><stop offset=".25" stop-color="#969daa"/><stop offset=".72" stop-color="#626875"/><stop offset="1" stop-color="#9ca3b4"/>
+    </linearGradient>
+    <radialGradient id="well" cx=".65" cy=".76" r=".76">
+      <stop stop-color="#f6f7f8"/><stop offset=".51" stop-color="#c2c7d1"/><stop offset=".84" stop-color="#828997"/><stop offset="1" stop-color="#525968"/>
+    </radialGradient>
+    <linearGradient id="button" x1=".4" y1="0" x2=".6" y2="1">
+      <stop stop-color="#e2e6eb"/><stop offset=".18" stop-color="#a6abb5"/><stop offset=".72" stop-color="#808591"/><stop offset="1" stop-color="#656b7a"/>
+    </linearGradient>
+    <radialGradient id="ceramic" cx=".39" cy=".14" r=".9">
+      <stop stop-color="#f9fafc"/><stop offset=".42" stop-color="#e3e6ea"/>
+      <stop offset=".82" stop-color="#bcc3cd"/><stop offset=".95" stop-color="#a6adb9"/><stop offset="1" stop-color="#e3e6ea"/>
+    </radialGradient>
+    <linearGradient id="coin" x1="0" y1=".3" x2="1" y2=".5">
+      <stop stop-color="#f4f6f9"/><stop offset=".16" stop-color="#a2a8b4"/>
+      <stop offset=".45" stop-color="#474e5b"/><stop offset=".69" stop-color="#727b8b"/><stop offset=".92" stop-color="#a7afc0"/><stop offset="1" stop-color="#72788a"/>
+    </linearGradient>
+    <linearGradient id="strap">
+      <stop stop-color="#e3e5eb"/><stop offset=".68" stop-color="#c8cdd6"/><stop offset="1" stop-color="#788194"/>
+    </linearGradient>
+    <pattern id="fabric" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <path stroke="#374152" opacity=".24" d="M0 0V4"/>
+    </pattern>
+    <pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <circle cx="2.5" cy="2.5" r="1.55" fill="#15191f"/>
+    </pattern>
+    <g id="grille">
+      <rect width="38" height="14" rx="7" fill="#626a74" stroke="#fff" stroke-opacity=".38" stroke-width="2"/>
+      <rect y="2" width="38" height="12" rx="6" fill="#a7afba"/>
+      <rect y="2" width="38" height="12" rx="6" fill="url(#mesh)"/>
+    </g>
+    <g id="lamp">
+      <circle r="8" fill="#fcab41" opacity=".52" filter="url(#halo)"/>
+      <circle r="3.8" fill="#ffc056" stroke="#cc8b30"/>
+    </g>
+    <g id="mark" fill="currentColor">
+      <path fill-rule="evenodd" d="M0 -18C-11 -18 -21 -11 -21 2C-21 14 -12 22 0 22C12 22 21 13 21 2V-28H10V-15Q5 -18 0 -18ZM0 -7A9 9 0 1 0 0 11A9 9 0 1 0 0 -7Z"/>
+      <path d="M10 -45H31L24 -34H10Z"/>
+    </g>
+    <filter id="blur" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="17"/></filter>
+    <filter id="halo" x="-100%" y="-150%" width="300%" height="400%"><feGaussianBlur stdDeviation="4"/></filter>
+    <linearGradient id="graphite" x1=".18" y1="0" x2=".78" y2="1">
+      <stop stop-color="#42464d"/><stop offset=".36" stop-color="#30343a"/>
+      <stop offset=".72" stop-color="#24282c"/><stop offset="1" stop-color="#34383e"/>
+    </linearGradient>
+    <linearGradient id="graphiteEdge">
+      <stop stop-color="#565c66"/><stop offset=".69" stop-color="#1a1c21"/><stop offset=".91" stop-color="#414550"/><stop offset="1" stop-color="#747c8d"/>
+    </linearGradient>
+    <radialGradient id="darkDome" cx=".4" cy=".58" r=".72" fx=".32" fy=".77">
+      <stop stop-color="#1f2326"/><stop offset=".62" stop-color="#3b4047"/>
+      <stop offset=".84" stop-color="#5e6370"/><stop offset="1" stop-color="#a5adbd"/>
+    </radialGradient>
+    <linearGradient id="darkSide" x1=".91" y1=".15" x2=".73" y2=".91">
+      <stop stop-color="#31333a"/><stop offset=".23" stop-color="#777d8b"/>
+      <stop offset=".57" stop-color="#393d46"/><stop offset="1" stop-color="#14171d"/>
+    </linearGradient>
+
+    <g id="charcoal">
+  <!-- 深灰色款，录音头吸附在右上角 -->
+  <ellipse cx="898" cy="757" rx="236" ry="29" transform="rotate(8 898 757)" fill="#193151" opacity=".24" filter="url(#blur)"/>
+  <path d="M716 174Q750 157 800 160L1042 184C1103 190 1146 240 1145 326L1143 646C1142 714 1084 767 1012 775L756 728Z" fill="url(#graphiteEdge)" stroke="#343a46" stroke-width="2"/>
+  <path d="M932 213Q1096 144 1138 295L1141 376L1023 465L910 443Z" fill="#181b23"/>
+  <path d="M952 188L970 226L1081 398L1101 380L1143 371V653Q1134 747 1026 773L869 648Z" fill="url(#graphiteEdge)"/>
+  <path d="M1106 387L1142 377V652Q1137 718 1080 751Q1100 710 1105 640Z" fill="#ffffff" opacity=".10"/>
+  <path d="M955 192L970 245C907 248 864 338 916 400Q1013 466 1094 382L1104 389L1100 655Q1095 784 993 775L747 736Q641 722 641 597V293Q641 155 756 170Z" fill="url(#graphite)" stroke="#515661" stroke-width="2"/>
+  <path d="M666 208Q697 164 757 171L947 192M1097 385L1141 377" fill="none" stroke="#d4daea" opacity=".5" stroke-width="4"/>
+  <use href="#mark" color="#f1f4ff" opacity=".09" transform="matrix(1 .11 -.05 1.2 862 477)"/>
+  <ellipse cx="994" cy="366" rx="120" ry="98" fill="#080a10" opacity=".62" filter="url(#blur)"/>
+  <path d="M979 235L970 131Q969 94 996 101L1043 105Q1066 109 1060 147L1058 235Z" fill="url(#graphiteEdge)" stroke="#2e323b" stroke-width="3"/>
+  <path id="band" d="M983 235L972 131Q972 101 993 102L1044 106Q1028 104 1031 155L1035 226Z" fill="url(#graphite)"/>
+  <use href="#band" fill="url(#fabric)"/>
+  <path d="M956 216L1004 214C1125 206 1147 413 1014 438L970 442Z" fill="url(#darkSide)" stroke="#252731" stroke-width="2"/>
+  <ellipse cx="962" cy="328" rx="94" ry="115" transform="rotate(-7 962 328)" fill="url(#darkDome)" stroke="#343941" stroke-width="2"/>
+  <g transform="translate(938 232) skewY(6)"><use href="#grille"/><rect width="38" height="14" rx="7" fill="#080c15" opacity=".53"/></g>
+  <use href="#lamp" x="952" y="264"/>
+  <g transform="translate(936 410) skewY(9)"><use href="#grille"/><rect width="38" height="14" rx="7" fill="#10151b" opacity=".78"/></g>
+  <g transform="translate(1091 333) rotate(-2)">
+    <rect x="-16" y="-36" width="29" height="72" rx="13" fill="#0f1117"/>
+    <rect x="-12" y="-33" width="25" height="68" rx="12" fill="url(#darkSide)" stroke="#222936" stroke-width="2"/>
+    <path d="M-6-23V21" stroke="#abb8cc" stroke-width="2" opacity=".4"/>
+  </g>
+    </g>
+    <g id="cradle">
+  <!-- 充电盒底边的指示灯、USB-C 口与实体键 -->
+  <ellipse cx="311" cy="823" rx="245" ry="24" transform="rotate(3 311 823)" fill="#13243c" opacity=".28" filter="url(#blur)"/>
+  <path d="M44 747L72 794Q86 818 131 823L382 842C466 846 519 812 559 741L693 445Q728 358 657 352L462 336Z" fill="url(#edge)" stroke="#8893a4" stroke-width="2"/>
+  <path d="M44 747Q52 775 119 779L373 792Q435 792 481 754C461 818 440 843 382 842L131 824Q85 821 72 794Z" fill="url(#bottom)"/>
+  <g transform="translate(134 805) matrix(1 .064 .48 .92 0 0)">
+    <g fill="#292f38"><circle r="3.3"/><circle cx="15" r="3.3"/><circle cx="30" r="3.3"/></g>
+    <rect x="80" y="-10" width="68" height="20" rx="9" stroke="#a6aab4" stroke-width="2" fill="#11151d"/>
+    <rect x="83" y="-6" width="63" height="13" rx="6" fill="#282f3a"/>
+    <rect x="91" y="-3.4" width="45" height="4" rx="2" fill="#848b96"/>
+    <rect x="198" y="-10" width="64" height="20" rx="9" fill="#3f454f" stroke="#9ca1aa" stroke-width="1.5"/>
+    <rect x="197" y="-8" width="62" height="18" rx="8" fill="url(#button)"/>
+  </g>
+  <!-- 右上角开放式收纳槽 -->
+  <path d="M560 300L589 351C669 336 726 387 680 475L663 508L634 450L451 492L364 359Z" fill="url(#collar)"/>
+  <path d="M587 350C669 338 725 389 687 459L663 508L639 446Q570 533 452 501L429 389Z" fill="url(#well)"/>
+  <clipPath id="seat"><path d="M420 325H719L666 502L639 446L540 549L423 481Z"/></clipPath>
+  <g clip-path="url(#seat)">
+    <ellipse cx="579" cy="446" rx="94" ry="55" transform="rotate(-30 579 446)" fill="none" stroke="#f6f7fb" stroke-opacity=".38" stroke-width="3"/>
+    <ellipse cx="578" cy="443" rx="94" ry="55" transform="rotate(-30 578 443)" fill="none" stroke="#313a4c" stroke-opacity=".32" stroke-width="2"/>
+  </g>
+  <path d="M560 300L586 351Q480 390 457 494L398 439L433 341Z" fill="url(#collar)"/>
+  <path d="M560 300C505 320 452 385 449 438C445 518 565 522 639 446L531 690C496 763 449 799 366 794L123 781C39 777 17 742 56 664L198 398C236 331 270 300 369 298Z" fill="url(#pearl)" stroke="#cdd3dc" stroke-width="2"/>
+  <path d="M55 665L198 398C236 331 270 300 369 298L558 300M449 438C445 518 565 522 639 446M121 779L366 792Q448 797 494 744" stroke="#fff" stroke-width="3" opacity=".74" fill="none"/>
+  <use href="#mark" color="#939ca6" opacity=".43" transform="matrix(1 .04 -.54 .97 346 542)"/>
+    </g>
+    <g id="headUnit">
+  <!-- 银色录音头的挂环、侧键、双拾音孔与指示灯 -->
+  <g transform="translate(0 -21)">
+    <path d="M581 39L628 34Q657 35 645 83L612 136L568 105Z" fill="#535a6a"/>
+    <path id="loop" d="M548 83L566 44Q569 34 583 34L625 34Q649 34 647 69Q638 27 621 61L599 123Z" fill="url(#strap)" stroke="#adb2bf" stroke-width="2"/>
+    <use href="#loop" fill="url(#fabric)"/>
+    <path d="M397 201L434 267C466 331 574 309 620 228Q659 161 602 112L582 85Z" fill="url(#coin)" stroke="#666e7e" stroke-width="1.7"/>
+    <path d="M448 284C515 329 651 226 634 157" stroke="#37425a" fill="none" stroke-width="5" opacity=".34"/>
+    <ellipse cx="495" cy="144" rx="122" ry="69" transform="rotate(-38 495 144)" fill="url(#ceramic)" stroke="#e1e4eb" stroke-width="3"/>
+    <ellipse cx="493" cy="141" rx="116" ry="64" transform="rotate(-38 493 141)" stroke="#fff" fill="none" opacity=".22" stroke-width="3"/>
+    <use href="#grille" transform="translate(503 60) rotate(-4) scale(1 .72)"/>
+    <use href="#lamp" x="515" y="77"/>
+    <use href="#grille" transform="translate(438 195) rotate(3)"/>
+    <g transform="translate(614 182) rotate(-64) skewX(-10)">
+      <rect x="-36" y="-12" width="72" height="23" rx="11" fill="#232b39"/>
+      <rect x="-33" y="-10" width="68" height="21" rx="10" fill="url(#button)"/>
+    </g>
+    <ellipse cx="467" cy="266" rx="3" ry="5" transform="rotate(-40 467 266)" fill="#222937"/>
+    <g transform="translate(545 276) rotate(-24)">
+      <rect x="-31" y="-7" width="63" height="15" rx="6" fill="#181c28"/>
+      <rect x="-29" y="-6" width="59" height="13" rx="6" fill="url(#button)"/>
+    </g>
+  </g>
+    </g>
+    <clipPath id="recess"><path d="M0 -60H800V625L639 446C552 525 463 502 418 434L0 652Z"/></clipPath>
+  </defs>
+</svg>
+<header id="journey">
+  <div class="step"><b>1</b>安装</div>
+  <div class="link"><i></i></div>
+  <div class="step"><b>2</b>绑定</div>
+  <div class="link"><i></i></div>
+  <div class="step"><b>3</b>选麦</div>
+  <div class="link"><i></i></div>
+  <div class="step"><b>4</b>听写</div>
+  <div class="link"><i></i></div>
+  <div class="step"><b>5</b>会议导出</div>
+</header>
+<main>
+  <!-- 不同显示尺寸使用独立的本地图标缓存，避免倒序渲染时复用缩放结果。 -->
+  <section class="scene" id="intro">
+    <div id="introCopy">
+      <div id="brand"><img class="logo" src="../../build/media/app-icon-512.png?intro" alt="">豆麦<span>BeanMic</span></div>
+      <h2>国内飞书版安克录音豆</h2>
+      <div id="heroTitle">一豆两用</div>
+      <p id="heroModel">soundcore Work D3200 · 免刷固件</p>
+    </div>
+    <svg id="duo" viewBox="0 -14 1200 920">
+      <use id="introDark" href="#charcoal"/>
+      <use id="introCase" href="#cradle"/>
+      <use id="introHead" href="#headUnit"/>
+    </svg>
+  </section>
+  <section class="scene" id="install">
+    <div id="installObject">
+      <div id="download">
+        <svg id="box" viewBox="0 0 360 345">
+  <defs>
+    <linearGradient id="packFront" x1="0" x2=".5" y2="1">
+      <stop stop-color="#f3ce91"/><stop offset="1" stop-color="#c28c4a"/>
+    </linearGradient>
+    <linearGradient id="packEnd" x2="0" y2="1">
+      <stop stop-color="#cd955b"/><stop offset="1" stop-color="#986538"/>
+    </linearGradient>
+    <linearGradient id="packTape" x2="0" y2="1">
+      <stop stop-color="#fffffa"/><stop offset=".6" stop-color="#fff9df"/><stop offset="1" stop-color="#ddd1b6"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="180" cy="284" rx="131" ry="29" fill="#26436b" opacity=".31" filter="url(#blur)"/>
+  <g stroke-linejoin="round" stroke-width="2">
+    <path d="M35 91L189 144V317L35 252Z" fill="url(#packFront)" stroke="#bb8346"/>
+    <path d="M189 144L323 84V248L189 317Z" fill="url(#packEnd)" stroke="#986131"/>
+    <path d="M35 91L172 37L323 84L189 144Z" fill="#f2d6aa" stroke="#d3a461"/>
+    <path d="M35 91L189 144L323 84" fill="none" stroke="#f9dfb0" stroke-width="4"/>
+    <path d="M89 110L224 53L266 66L130 124Z" fill="#fff9eb"/>
+    <path d="M89 110L130 124V177L123 169L115 173L108 164L100 166L89 159Z" fill="url(#packTape)"/>
+    <path d="M44 91L190 141L310 86" fill="none" stroke="#fff" opacity=".6"/>
+  </g>
+  <g transform="translate(235 199) skewY(-26)" stroke="#69451f" stroke-width="7" fill="none" opacity=".8">
+    <path d="M0 0v48M-11 12 0 0l11 12M40 0v48M29 12 40 0l11 12M-14 57h67"/>
+  </g>
+</svg>
+        <h2>BeanMic.pkg</h2>
+        <p class="muted">首次使用，先安装虚拟声卡驱动<br>Recording Bean Audio 2ch</p>
+      </div>
+      <div id="installed"><img class="logo" src="../../build/media/app-icon-512.png?installed" alt=""><h2>豆麦</h2><p class="muted">应用程序 · 英文名 BeanMic</p></div>
+    </div>
+    <div class="window" id="installPanel">
+      <div class="title"><div class="lights"><b></b><b></b><b></b></div><span id="winTitle"></span></div>
+      <div class="sheet" id="downloads">
+        <div class="flair">GitHub Releases</div>
+        <h3>下载安装包</h3>
+        <p>双击 BeanMic.pkg 开始安装</p>
+        <div class="rail" style="width:72%;margin:22px 0"><div id="downloadBar" style="height:100%;background:#0878ef"></div></div>
+      </div>
+      <div class="sheet" id="warning">
+        <svg width="94" height="94" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 7 L59 53 Q60 56 57 57 H7 Q4 56 5 53 Z" fill="#f7b500" stroke="#e4a200" stroke-width="2" stroke-linejoin="round"/>
+            <rect x="29.4" y="23" width="5.2" height="17" rx="2.6" fill="#fff"/>
+            <circle cx="32" cy="47.5" r="3.2" fill="#fff"/>
+          </svg>
+        <h3>未打开 “BeanMic.pkg”</h3>
+        <p>Apple 无法验证 “BeanMic.pkg” 是否包含<br>可能危害 Mac 安全的恶意软件。</p>
+        <div class="buttons"><div class="btn focus" id="finish">完成</div><div class="btn">移到废纸篓</div></div>
+      </div>
+      <div class="sheet" id="security">
+        <div class="flair">隐私与安全性</div>
+        <h3>已阻止打开 “BeanMic.pkg”</h3>
+        <p>在页面底部找到安装包</p>
+        <div class="btn focus" id="allow">仍要打开</div>
+      </div>
+      <div class="sheet" id="confirm">
+        <h3>打开 “BeanMic.pkg” 吗？</h3>
+        <p>除非确定来源可靠，否则请勿打开。</p>
+        <div class="buttons"><div class="btn">移到废纸篓</div><div class="btn focus" id="allowAgain">仍要打开</div><div class="btn">完成</div></div>
+      </div>
+      <div class="sheet" id="installation">
+        <div id="installStep"></div>
+        <h3 id="installLabel"></h3>
+        <div class="rail"><div id="fillInstall"></div></div>
+        <div class="btn primary" id="installerNext"></div>
+      </div>
+    </div>
+  </section>
+  <section class="scene" id="bind">
+    <div id="phone">
+      <h3>飞书 · 录音豆</h3>
+      <svg class="mini" viewBox="340 -44 350 366"><use href="#headUnit"/></svg>
+      <div id="synced"></div>
+      <div id="unbind">解绑设备</div>
+    </div>
+    <div id="bindIntro">
+      <div class="flair">05.00 固件 · 首次绑定</div>
+      <h2>先同步，再解绑</h2>
+      <p class="muted">切换账号会清空设备上的旧录音</p>
+    </div>
+    <div id="pair">
+      <div class="flair">05.00 固件 · 首次绑定</div>
+      <h2>绑定到本机 Mac</h2>
+      <div class="macBox">
+        <div class="connectionHint" id="findBean"></div>
+        <p>录音头放回盒内，保持金属触点接通</p>
+        <div class="btn primary" id="bindStart">开始绑定</div>
+      </div>
+    </div>
+    <div id="waiting">
+      <div class="flair">等待按键确认</div>
+      <h2>轻按一次充电盒按键</h2>
+      <div id="countdown"></div>
+    </div>
+    <div id="paired">
+      <div class="macBox"><img class="logo" src="../../build/media/app-icon-512.png?bound" alt=""><div><strong>已绑定本机 · 后续自动鉴权</strong><p>豆麦 · 语音输入待命</p></div></div>
+      <h2>下次连接，无需按键</h2>
+    </div>
+    <svg id="bindArt" viewBox="-80 -70 1050 920">
+      <use href="#cradle"/>
+      <g id="docking"><use id="movingHead" href="#headUnit"/></g>
+      <path id="downArrow" d="M540 300V394M512 366L540 394L568 366" stroke="#0575f2" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <g id="keyMarker" fill="none">
+        <path d="M417 819H713Q735 819 735 797V762" stroke="#0d73ed" stroke-width="6"/>
+        <ellipse cx="365" cy="819" rx="53" ry="30" stroke="white" stroke-width="17"/>
+        <ellipse cx="365" cy="819" rx="53" ry="30" stroke="#1076fa" stroke-width="9"/>
+        <circle id="casePulse" cx="365" cy="819" r="65" stroke="#0a75eb" stroke-width="8"/>
+      </g>
+    </svg>
+    <div id="caseLabel">充电盒按键</div>
+  </section>
+  <section class="scene" id="mic">
+    <div id="micCopy">
+      <div class="flair">Typeless · 麦克风</div>
+      <h2 id="micTitle"></h2>
+      <p class="muted" id="micHint">macOS 默认输入输出保持不变</p>
+      <div id="micState"><span id="micIcon"></span><span id="currentMic"></span></div>
+    </div>
+      <div class="mic-dialog" id="micDialog">
+    <div class="mic-heading">
+      <strong>麦克风</strong>
+      <svg class="close" id="closeMic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      <p>选择能捕捉到您声音的麦克风。如果指示条没有移动，请尝试其他麦克风。</p>
+    </div>
+    <div class="choices">
+      <div class="device" id="auto">
+        <div>自动检测 (MacBook Pro麦克风)<p>使用系统默认麦克风</p></div>
+        <div class="meter"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="device" id="builtIn">
+        <div>MacBook Pro麦克风<p class="recommended">推荐</p></div>
+      </div>
+      <div class="device" id="virtual">
+        <div>Recording Bean Audio 2ch</div>
+        <div class="meter"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  </section>
+  <section class="window" id="editor">
+  <div class="title"><div class="lights"><b></b><b></b><b></b></div>备忘录</div>
+  <div id="badge" class="badge"></div>
+  <h1>周末计划</h1>
+  <div id="note"><span id="text"></span><span id="caret"></span></div>
+  <div class="tools">
+    <div class="key" id="key"><svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"><path d="M2 6H10L22 26H30M20 6H30"/></svg>Left Option</div>
+    <div id="wave"></div>
+  </div>
+</section>
+<section class="window" id="export">
+  <div class="title"><div class="lights"><b></b><b></b><b></b></div>会议录音</div>
+  <div class="badge" id="transferState">加速演示</div>
+  <div class="clip">12-18 14:30 · 28分15秒</div>
+  <div class="track"><svg width="47" height="47" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a16 16 0 0 1 20 0M5 11.5a11.4 11.4 0 0 1 14 0M8 15a6.5 6.5 0 0 1 8 0" stroke-width="2.3"/><path d="M10 18.4Q12 17 14 18.4L12 20.6Z" fill="currentColor" stroke-width="1"/></svg>Wi-Fi 热点快传 · 10×<span id="percent"></span></div>
+  <div class="rail"><div id="progress"></div></div>
+  <div class="option" id="upload"></div>
+  <div class="alternative">进阶用法 · 配置 lark-cli 后，可在导出前勾选自动上传</div>
+</section>
+
+  <section class="scene" id="meeting">
+    <svg id="recorder" viewBox="337 -42 354 382">
+      <use href="#headUnit"/>
+      <g id="pressSide" fill="none" stroke-width="4">
+        <ellipse cx="614" cy="161" rx="27" ry="48" transform="rotate(25 614 161)" stroke="white"/>
+        <ellipse cx="614" cy="161" rx="31" ry="52" transform="rotate(25 614 161)" stroke="#057af1"/>
+      </g>
+      <circle id="redDot" cx="515" cy="56" r="6.5" fill="#ff4632" stroke="#ffbeb2" stroke-width="1"/>
+    </svg>
+    <div id="recordStatus"></div>
+    <div id="meetingCopy"><div class="flair">离机录音</div><h2>按录音头侧键开录</h2><p class="muted">无需连接 Mac</p></div>
+  </section>
+  <section class="scene" id="end">
+    <img class="logo" src="../../build/media/app-icon-512.png?ending" alt="">
+    <h2>豆麦（BeanMic）</h2>
+    <p>MIT Open Source · <span>github.com/mas-works/BeanMic</span></p>
+    <small>听写音频在本机处理，会议录音按需上传</small>
+  </section>
+</main>
+<div id="caption"></div>
+<div id="pulse"></div>
+<svg id="pointer" width="48" height="61" viewBox="0 0 48 61">
+  <path d="M4 4V47L15 36L25 56L33 52L23 32H40Z" stroke="white" stroke-linejoin="round" stroke-width="3.4" fill="#10131c"/>
+</svg>
+
+<script>
+window.DEMO_DURATION = 30.0;
+const byId = id => document.getElementById(id);
+const symbols = {
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v4m-3 0h6"/>',
+  slash: '<path d="M3 3l18 18M9 5a3 3 0 0 1 6 0v7m-6-3v3a3 3 0 0 0 5 2m-9-3a7 7 0 0 0 12 5m2-5-.4 2M12 18v4m-3 0h6"/>',
+  wave: '<path d="M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4" stroke-width="2.3"/>',
+  bolt: '<path d="M14 1.5 4.8 13H11l-1 9.5L19.5 10H13Z" fill="currentColor"/>',
+  check: '<path d="m4 12 5 5L20 6" stroke-width="2.8"/>',
+  bluetooth: '<path d="M5 6l13 11-7 5V2l7 5L5 18"/>',
+  circle: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6.5-6.5"/>',
+  download: '<circle cx="12" cy="12" r="10"/><path d="M12 6v11m-5-5 5 5 5-5"/>'
+};
+function icon(name, size = 36) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${symbols[name]}</svg>`;
+}
+
+const bars = Array.from({length: 58}, () => byId("wave").appendChild(document.createElement("b")));
+function ease(t, a, b) {
+  const x = Math.min(1, Math.max(0, (t-a)/(b-a)));
+  return x*x*(3-2*x);
+}
+function show(id, alpha, shift = 0) {
+  const el = byId(id);
+  el.hidden = alpha <= 0;
+  el.style.opacity = alpha;
+  el.style.transform = `translateY(${shift}px)`;
+}
+function tag(style, symbol, text) {
+  byId("badge").className = "badge " + style;
+  byId("badge").innerHTML = icon(symbol, 31) + text;
+}
+
+// 两句听写均使用本场景的相对时间。第二次按键后约 0.06 秒出现首字。
+function renderEditor(t) {
+  const second = 2.86;
+  const live = (t >= .49 && t < 2.00) || (t >= second+.06 && t < 3.91);
+  const hot = (t >= 2 && t < second+.06) || (t >= 3.91 && t < 4.18);
+  const press = [.18,1.91,second,3.84].some(s => t >= s && t < s+.18);
+  byId("key").classList.toggle("pressed",press);
+  const first = "周六去海边看日出。", next = "记得带相机。";
+  const count = Math.max(0,Math.floor((t-.56)/.15)+1);
+  const more = Math.max(0,Math.floor((t-second-.06)/.16)+1);
+  byId("text").textContent = first.slice(0,count)+(more ? "\n"+next.slice(0,more) : "");
+  byId("caret").style.opacity = live || Math.floor(t*3)%2 === 0 ? 1 : 0;
+  byId("wave").classList.toggle("live",live);
+  bars.forEach((bar,i) => {
+    const env = Math.sin(Math.PI*i/(bars.length-1));
+    const amplitude = Math.abs(Math.sin(i*.31+t*8)+.65*Math.sin(i*.75-t*10));
+    bar.style.height = (live ? 9+48*amplitude*env : 7)+"px";
+  });
+  if (live) tag("live","wave","收音中");
+  else if (hot) tag("hot","bolt","极速热待命");
+  else if (t >= 4.4) tag("success","circle","听写临时录音已清理");
+  else if (t >= 4.18) tag("","mic","正在退出热待命…");
+  else tag("","mic",t < .18 ? "按需待命" : "准备收音…");
+  return {live,hot};
+}
+
+// 热点传输完成只代表文件已保存。网页上传需要拖入文件，自动直传需事先配置。
+function progressAt(t, start, end) {
+  const progress = Math.round(100*ease(t,start,end));
+  const done = t >= end;
+  byId("percent").textContent = progress+"%";
+  byId("progress").style.width = progress+"%";
+  byId("export").classList.toggle("done",done);
+  byId("upload").innerHTML = done
+    ? '<strong>打开飞书妙记网页上传</strong><span>将 .ogg 文件拖入网页</span>'
+    : icon("download",38)+"无损导出为本地 Ogg Opus 文件";
+  byId("transferState").innerHTML = done ? icon("circle",32)+"导出完成" : "加速演示";
+}
+
+function micList(reveal, chosen) {
+  const row = byId("virtual");
+  row.parentElement.style.height = 332+134*reveal+"px";
+  show("virtual",ease(reveal,.68,1), 24*(1-reveal));
+  byId("auto").classList.toggle("chosen", !chosen);
+  row.classList.toggle("chosen", chosen);
+  byId("currentMic").textContent = chosen ? "Recording Bean Audio 2ch" : "自动检测";
+}
+
+function subtitles(t, cues, endTime) {
+  const index = cues.findLastIndex(([start]) => start <= t);
+  const [start,text] = cues[index];
+  const end = cues[index+1]?.[0] ?? endTime+1;
+  byId("caption").textContent = text;
+  byId("caption").style.opacity = (index===0 ? 1 : ease(t,start,start+.075))*(1-ease(t,end-.075,end));
+}
+
+const chapterStarts = [4.5,10,15.5,19.5,25,28.5];
+const milestones = [...document.querySelectorAll("#journey .step")];
+const links = [...document.querySelectorAll("#journey .link i")];
+const clamp = x => Math.min(1,Math.max(0,x));
+
+// 进度、镜头、控件、指针均由绝对秒数求值，逐帧导出和倒序预览使用相同路径。
+function timeline(t) {
+  milestones.forEach((node,i) => {
+    const future = t < chapterStarts[i], past = t >= chapterStarts[i+1];
+    node.className = "step"+(future ? "" : past ? " past" : " active");
+    node.firstElementChild.innerHTML = past ? icon("check",32) : i+1;
+    if (links[i]) {
+      const f = clamp((t-chapterStarts[i])/(chapterStarts[i+1]-chapterStarts[i]));
+      links[i].style.width = 100*f+"%";
+    }
+  });
+}
+
+function scene(id,t,start,end) {
+  // 镜头在相邻画面间横移，按剩余可用宽度缩放，避免前后两组文字重叠。
+  const enter = start ? ease(t,start-.24,start+.24) : 1;
+  const leave = ease(t,end-.24,end+.24);
+  const size = enter-leave;
+  show(id, ease(size,.05,.71));
+  byId(id).style.transform = `translateX(${(1-enter-leave)*960}px) scale(${size})`;
+}
+
+function drift(id,dx,dy) {
+  byId(id).setAttribute("transform",`translate(${dx} ${dy})`);
+}
+
+function opener(t) {
+  const appear = ease(t,0,.74);
+  const launch = ease(t,.2,1.16);
+  drift("introCase",65*(1-appear),50*(1-appear));
+  drift("introDark",112*(1-appear),26*(1-appear));
+  drift("introHead",54*(1-appear),148*(1-launch)-9*Math.sin(2.1*t));
+  byId("introCopy").style.transform = `translateY(${24*(1-appear)}px)`;
+  byId("heroTitle").style.transform = `translateY(${20*(1-launch)}px)`;
+  byId("heroModel").style.opacity = ease(t,.37,1.1);
+}
+
+// 安装前已经单独安装虚拟声卡。遇到首次拦截，确认包来源后再放行。
+function install(t) {
+  const panes = [
+    [4.40,"downloads","下载"],
+    [5.08,"warning","系统安全提示"],
+    [6.22,"security","系统设置"],
+    [7.11,"confirm","隐私与安全性"],
+    [7.95,"installation","安装 豆麦（BeanMic）"]
+  ];
+  const active = Math.max(0,panes.findLastIndex(s=>t>=s[0]));
+  byId("winTitle").textContent = panes[active][2];
+  panes.forEach(([at,id],i) => {
+    const f = ease(t,at,at+.12);
+    show(id,i===active ? 1 : 0,14*(1-f));
+  });
+  const installed = ease(t,9.03,9.25);
+  show("download",1-ease(t,8.94,9.035),installed*24);
+  show("installed",installed,30*(1-installed));
+  byId("downloadBar").style.width = ease(t,4.36,4.82)*100+"%";
+  byId("box").style.transform = `translateY(${-18*(1-ease(t,4.4,4.76))}px)`;
+  const phase = t<8.27 ? 0 : t<8.65 ? 1 : t<9.12 ? 2 : 3;
+  byId("installStep").textContent = ["简介","安装类型","正在安装","安装成功"][phase];
+  byId("installLabel").textContent = ["欢迎使用豆麦安装器","将豆麦装入「应用程序」","正在安装豆麦…","打开「豆麦」并允许蓝牙访问"][phase];
+  byId("installerNext").textContent = ["继续","安装","安装中…","关闭"][phase];
+  byId("fillInstall").style.width = ease(t,8.64,9.12)*100+"%";
+}
+
+function binding(t) {
+  const phone = 1-ease(t,11.36,11.5);
+  const art = ease(t,11.51,11.69);
+  show("phone",phone,-22*(1-phone));
+  show("bindIntro",phone,18*(1-phone));
+  byId("synced").innerHTML = t<10.29 ? "正在同步录音…" : icon("circle",30)+"旧录音已同步";
+  byId("unbind").classList.toggle("confirmed",t>=11.09);
+  byId("unbind").textContent = t<11.09 ? "解绑设备" : "已解绑";
+  show("pair",ease(t,11.5,11.66)-ease(t,12.82,12.95));
+  byId("findBean").innerHTML = icon("mic",38)+"菜单栏 → 查找并连接录音豆";
+  show("bindArt",art,27*(1-art));
+  const seat = ease(t,11.84,12.54);
+  // 录音头沿收纳槽内侧下落，完全入盒后下缘被盒身遮住。
+  drift("movingHead",32*seat,258*seat);
+  if (seat>.52) byId("docking").setAttribute("clip-path","url(#recess)");
+  else byId("docking").removeAttribute("clip-path");
+  byId("downArrow").style.opacity = 1-ease(t,11.91,12.13);
+  const waiting = ease(t,12.95,13.08)-ease(t,14.31,14.44);
+  show("waiting",waiting);
+  byId("countdown").innerHTML = (t<13.95 ? 60 : 59)+"<small>秒内确认</small>";
+  byId("keyMarker").style.opacity = waiting;
+  show("caseLabel",waiting);
+  const pulse = ((t-12.8)% .66+.66)% .66/.66;
+  byId("casePulse").setAttribute("r",58+53*pulse);
+  byId("casePulse").style.opacity = 1-pulse;
+  const ok = ease(t,14.44,14.64);
+  show("paired",ok,-68*(1-ok));
+}
+
+function microphone(t) {
+  const connected = t<17.4 || t>=18.39;
+  const picked = t>=16.35 && connected;
+  const amount = 1-ease(t,17.4,17.72)+ease(t,18.04,18.39);
+  micList(amount,picked);
+  byId("micTitle").textContent = t < 16.35 ? "选一次麦克风" :
+    t < 17.4 ? "已选中录音豆" : t<18.39 ? "断开，退回电脑麦" : "重连，切回录音豆";
+  byId("micIcon").innerHTML = icon(connected ? "mic" : "slash",33);
+  byId("micHint").textContent = t<18.45 ? "macOS 默认输入输出保持不变" : "关掉设置页，就可以开始听写";
+  const close = ease(t,19.25,19.5);
+  byId("micDialog").style.transform = `translate(-50%,-50%) scale(${1-.08*close})`;
+  byId("micDialog").style.opacity = 1-close;
+}
+
+function conference(t) {
+  const click = ease(t,25.25,25.4)-ease(t,25.4,25.54);
+  byId("recorder").style.transform = `scale(${1-.027*click})`;
+  byId("pressSide").style.opacity = 1-ease(t,25.57,25.8);
+  byId("redDot").style.opacity = t<25.35 ? 0 : 1-ease(t,25.96,26.15);
+  byId("recordStatus").innerHTML = t<25.35 ? "轻按录音头侧键" :
+    t<26 ? "<span></span>离机录音中" : "会议录音 · 28分15秒";
+  show("meetingCopy",1-ease(t,25.82,25.96));
+  const exporting = ease(t,25.94,26.09)-ease(t,28.23,28.36);
+  show("export",exporting,24*(1-exporting));
+  progressAt(t,26.14,26.99);
+}
+
+// 取目标控件在当前视口中的坐标，点击波纹跟随控件而非写死在桌面上。
+const taps = [
+  ["box",4.79,.65,.58],["box",4.96,.65,.58],
+  ["finish",6.02],["allow",6.91],["allowAgain",7.74],
+  ["installerNext",8.18],["installerNext",8.55],["installed",9.55,.58,.38],
+  ["unbind",10.99],["bindStart",12.8],["casePulse",14.17,.5,.5],
+  ["virtual",16.31,.72,.52],["closeMic",19.18],["pressSide",25.35,.5,.5],["upload",28.06,.36,.78]
+];
+function pointer(t) {
+  const cursor = byId("pointer"), ring = byId("pulse");
+  const active = taps.findLast(([id,at])=>t>=at-(at===4.96 ? .008 : at===8.55 ? .16 : .36) && t<at+.23 && byId(id).getBoundingClientRect().width>0);
+  cursor.style.display = active ? "block" : "none";
+  ring.hidden = true;
+  if (!active) return;
+  const [id,at,u=.69,v=.56] = active;
+  const box=byId(id).getBoundingClientRect();
+  const p=clamp((t-at)/.22);
+  const motion = id==="box" || id==="installerNext" ? 1 : ease(t,at-.36,at-.035);
+  const x=box.left+box.width*u, y=box.top+box.height*v;
+  cursor.style.opacity = ease(t,at-.36,at-.21)*(1-ease(t,at+.1,at+.22));
+  cursor.style.transform = `translate(${x-4+82*(1-motion)}px,${y-4+60*(1-motion)}px) scale(${1-.18*Math.sin(Math.PI*p)})`;
+  if (p>0 && p<1) {
+    ring.hidden=false;
+    ring.style.left=x+"px";
+    ring.style.top=y+"px";
+    ring.style.opacity=1-p;
+    ring.style.transform=`scale(${.33+1.03*p})`;
+  }
+}
+
+const cues = [
+  [0,"在 Mac 上，录音豆就是 Typeless 的无线麦克风"],
+  [2.29,"带出门照常录会议，回到 Mac 还能生成飞书妙记"],
+  [4.5,"双击 BeanMic.pkg，首次拦截先点「完成」"],
+  [6.22,"系统设置 → 隐私与安全性，确认来源后点「仍要打开」"],
+  [7.95,"点「继续」和「安装」，在应用程序里打开豆麦"],
+  [10,"05.00 固件先在手机飞书同步旧录音，再解绑"],
+  [11.53,"录音头放回盒里，在 Mac 上点「开始绑定」"],
+  [12.95,"60 秒内轻按充电盒底部的按键"],
+  [14.42,"绑定成功，以后重连自动鉴权"],
+  [15.5,"在 Typeless 里选一次 Recording Bean Audio 2ch"],
+  [17.4,"断开用电脑麦，重连自动切回录音豆"],
+  [19.5,"按左 Option，说话就能输入文字"],
+  [21.5,"首句后进入极速热待命，下一句约 0.06 秒响应"],
+  [23.73,"退出热待命，自动清理这次听写的临时录音"],
+  [25,"外出开会，按录音头侧键录音"],
+  [26.04,"回到 Mac，用 Wi-Fi 热点快传"],
+  [27,"导出后，把 .ogg 文件拖入飞书妙记网页"],
+  [28.5,"100% 本地运行 · 免费开源"]
+];
+
+window.renderAt = function(seconds) {
+  const t=Math.max(0,Math.min(window.DEMO_DURATION,seconds));
+  timeline(t);
+  scene("intro",t,0,4.5);
+  scene("install",t,4.5,10);
+  scene("bind",t,10,15.5);
+  scene("mic",t,15.5,19.5);
+  scene("editor",t,19.5,25);
+  scene("meeting",t,25,28.5);
+  scene("end",t,28.5,31);
+  opener(t);
+  install(t);
+  binding(t);
+  microphone(t);
+  renderEditor(t-19.5);
+  conference(t);
+  pointer(t);
+  subtitles(t,cues,window.DEMO_DURATION);
+};
+window.renderAt(0);
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@
 > 1. **日常口喷式语音输入**：连上 Mac 直接当实时蓝牙麦克风，无缝搭配 **Typeless / 豆包输入法 / 任意语音输入法**，保留原快捷键、随按随说上屏，说完自动清理临时录音；
 > 2. **保留会议录音与飞书妙记**：外出开会照常按实体键离机录音，回到 Mac 通过 **Wi-Fi 热点快传**（或蓝牙）无损导出音频，支持一键生成飞书妙记。
 
-![BeanMic 的 14 秒操作演示，连接录音豆、用原快捷键听写、快传会议录音，再断开蓝牙切回电脑麦](docs/assets/demo.gif)
+![豆麦 16.5 秒操作演示，蓝牙连接与自动鉴权、Typeless 切麦听写、Wi-Fi 快传和飞书妙记网页上传入口，断开后切回电脑麦](docs/assets/demo.gif)
 
 ![一豆两用，蓝牙音频在 Mac 本地解码供输入法听写，离机会议录音可通过 Wi-Fi 快传导出](docs/assets/hero-overview.png)
 
@@ -58,7 +58,7 @@ xattr -cr /Applications/BeanMic.app
 # 2. （推荐）创建本机固定自签名证书，以后重新编译升级不会掉蓝牙/局域网权限
 ./scripts/setup-local-signing.sh
 
-# 3. 运行 203 项离线验收并安装到 /Applications/BeanMic.app
+# 3. 运行 207 项离线验收并安装到 /Applications/BeanMic.app
 ./scripts/verify.sh
 ./scripts/build.sh install
 ```
@@ -164,7 +164,7 @@ Sources/
 ├── Export/          # Export.swift, WifiExport.swift（Ogg Opus 无损封装、Wi-Fi SoftAP WSS 快传、可选 lark-cli 飞书上传）
 └── App/             # main.swift, Prefs.swift, HintPanel.swift, Menu.swift（菜单栏应用入口、偏好与交互编排）
 Resources/           # Info.plist, AppIcon.icns, AppIcon.svg, GUIDE.txt
-Tests/               # 离线协议、状态机、加密、显隐与固件策略单测（203 项断言）
+Tests/               # 离线协议、状态机、加密、显隐与固件策略单测（207 项断言）
 scripts/             # build.sh, verify.sh, prepare-driver.sh, setup-local-signing.sh, render_media.py
 ```
 

@@ -10,7 +10,7 @@
 > 1. **Real-Time Voice Dictation**: Use the recorder as a live wireless microphone with **Typeless**, **Doubao IME**, **Superwhisper**, or any Mac dictation app—keep your existing hotkeys and clean up temporary clips automatically;
 > 2. **Keep Offline Meeting Recording & Fast Export**: Continue recording offline meetings with the physical button, then pull lossless Ogg Opus audio over **Wi-Fi SoftAP fast transfer** or BLE, with optional one-click Feishu Minutes upload via `lark-cli`.
 
-![14-second BeanMic demo showing automatic mic switching, two dictation turns, Wi-Fi export and return to the Mac microphone](docs/assets/demo.gif)
+![16.5-second BeanMic demo showing Bluetooth connection, automatic authentication and mic switching, dictation, Wi-Fi export, the Feishu Minutes web upload option and return to the Mac microphone](docs/assets/demo.gif)
 
 ![How BeanMic decodes the live BLE stream locally for dictation and exports offline recordings over Wi-Fi or Bluetooth](docs/assets/hero-overview.png)
 
@@ -51,7 +51,7 @@ Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus`
 ```bash
 ./scripts/prepare-driver.sh          # Optional: build verified driver installer locally
 ./scripts/setup-local-signing.sh     # Recommended: stable local cert so rebuilds keep macOS TCC grants
-./scripts/verify.sh                  # Run all 203 offline tests + static audit + build
+./scripts/verify.sh                  # Run all 207 offline tests + static audit + build
 ./scripts/build.sh install           # Install to /Applications/BeanMic.app
 ```
 
