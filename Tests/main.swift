@@ -884,11 +884,31 @@ func checkV04Optimizations() throws {
     let customHide = try JSONDecoder().decode(AppPrefs.self, from: customHideData)
     expect(!customHide.autoHideVirtualMic, "可单独关闭自动隐藏虚拟声卡")
 
-    // 虚拟声卡 AudioBox 自动显隐策略测试
+    // 虚拟声卡 AudioBox 自动显隐策略与状态分类测试
     expect(
         !VirtualMicPolicy.shouldBeVisible(
             autoHide: true, armed: false, probing: false, exporting: false, closing: false, quitting: false),
-        "未连接或未待命时自动隐藏虚拟声卡")
+        "已绑定后未连接或未待命时自动隐藏虚拟声卡")
+    expect(
+        VirtualMicPolicy.shouldBeVisible(
+            autoHide: true, hasBinding: false, armed: false, probing: false, exporting: false, closing: false,
+            quitting: false),
+        "首次安装未绑定前保持虚拟声卡可见，便于在输入法中立即找到")
+    expect(
+        VirtualMicPolicy.shouldBeVisible(
+            autoHide: true, hasBinding: false, armed: false, probing: false, exporting: false, closing: false,
+            quitting: true),
+        "未绑定前退出应用也不隐藏虚拟声卡")
+    expect(
+        VirtualMicPolicy.shouldBeVisible(
+            autoHide: true, hasBinding: true, manualReveal: true, armed: false, probing: false, exporting: false,
+            closing: false, quitting: false),
+        "已绑定后点击临时显示虚拟声卡可立即显现")
+    expect(
+        !VirtualMicPolicy.shouldBeVisible(
+            autoHide: true, hasBinding: true, manualReveal: true, armed: false, probing: false, exporting: false,
+            closing: false, quitting: true),
+        "退出应用时结束临时显示并恢复自动隐藏")
     expect(
         VirtualMicPolicy.shouldBeVisible(
             autoHide: true, armed: true, probing: false, exporting: false, closing: false, quitting: false),
@@ -913,6 +933,26 @@ func checkV04Optimizations() throws {
         VirtualMicPolicy.shouldBeVisible(
             autoHide: false, armed: false, probing: false, exporting: false, closing: false, quitting: true),
         "关闭自动隐藏开关后保持虚拟声卡常显")
+    expect(
+        AudioInventory.classifyDriverStatus(
+            targetExists: false, targetSafe: false, boxExists: false, bundleOnDisk: false) == .missing,
+        "磁盘与系统均无声卡时判定为未安装")
+    expect(
+        AudioInventory.classifyDriverStatus(
+            targetExists: false, targetSafe: false, boxExists: false, bundleOnDisk: true) == .installedNotLoaded,
+        "磁盘已有驱动但 CoreAudio 未加载时判定为已安装未加载")
+    expect(
+        AudioInventory.classifyDriverStatus(
+            targetExists: false, targetSafe: false, boxExists: true, bundleOnDisk: true) == .hidden,
+        "仅 Box 在线时判定为已就绪（自动隐藏）")
+    expect(
+        AudioInventory.classifyDriverStatus(
+            targetExists: true, targetSafe: false, boxExists: true, bundleOnDisk: true) == .conflict,
+        "声卡被设为系统默认时判定为冲突")
+    expect(
+        AudioInventory.classifyDriverStatus(
+            targetExists: true, targetSafe: true, boxExists: true, bundleOnDisk: true) == .ready,
+        "声卡在线且未占用系统默认时判定为就绪")
 
     // 固件版本兼容策略（已实测放行 + 未实测实验开关）
     expect(FirmwareSupport.isVerified("04.92") && FirmwareSupport.isVerified("05.00"), "已实测固件版本识别正确")

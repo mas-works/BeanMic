@@ -1,0 +1,102 @@
+#!/bin/sh
+set -u
+
+HAL_DIR="/Library/Audio/Plug-Ins/HAL"
+DRIVER="$HAL_DIR/RecordingBeanAudio2ch.driver"
+BIN="$DRIVER/Contents/MacOS/RecordingBeanAudio"
+CHECK="$DRIVER/Contents/Helpers/check-device"
+BEANMIC_BIN="/Applications/BeanMic.app/Contents/MacOS/BeanMic"
+STATE_FILE="$HAL_DIR/.beanmic-driver-prev.sha256"
+
+log() {
+    printf '[BeanMic-driver-postinstall] %s\n' "$1"
+}
+
+OLD_HASH=""
+if [ -f "$STATE_FILE" ]; then
+    OLD_HASH="$(/bin/cat "$STATE_FILE" 2>/dev/null || true)"
+    /bin/rm -f "$STATE_FILE" 2>/dev/null || true
+fi
+
+if [ ! -d "$DRIVER" ]; then
+    log "未找到驱动目录：$DRIVER"
+    exit 0
+fi
+
+# 1. 清除下载隔离属性与可能残留的 AppleDouble 元数据文件
+/usr/bin/xattr -dr com.apple.quarantine "$DRIVER" 2>/dev/null || true
+/usr/bin/find "$DRIVER" -name '._*' -delete 2>/dev/null || true
+
+# 2. 统一驱动目录属主与权限（_coreaudiod 需可读可执行）
+/usr/sbin/chown -R root:wheel "$DRIVER" 2>/dev/null || true
+/usr/bin/find "$DRIVER" -type d -exec /bin/chmod 755 {} + 2>/dev/null || true
+/usr/bin/find "$DRIVER" -type f -exec /bin/chmod 644 {} + 2>/dev/null || true
+[ -f "$BIN" ] && /bin/chmod 755 "$BIN" 2>/dev/null || true
+[ -f "$CHECK" ] && /bin/chmod 755 "$CHECK" 2>/dev/null || true
+
+# 3. 核验签名；仅在完整性受损时补做本机 ad-hoc 签名
+if ! /usr/bin/codesign --verify --deep --strict "$DRIVER" >/dev/null 2>&1; then
+    log "驱动签名核验未通过，尝试执行本机 ad-hoc 重签"
+    [ -f "$CHECK" ] && /usr/bin/codesign --force --sign - "$CHECK" >/dev/null 2>&1 || true
+    /usr/bin/codesign --force --sign - "$DRIVER" >/dev/null 2>&1 || true
+fi
+
+NEW_HASH=""
+if [ -f "$BIN" ]; then
+    NEW_HASH="$(/usr/bin/shasum -a 256 "$BIN" 2>/dev/null | /usr/bin/awk '{print $1}')"
+fi
+
+driver_is_loaded() {
+    if [ -x "$CHECK" ] && "$CHECK" >/dev/null 2>&1; then
+        return 0
+    fi
+    if [ -x "$BEANMIC_BIN" ] && "$BEANMIC_BIN" --check-driver >/dev/null 2>&1; then
+        return 0
+    fi
+    return 1
+}
+
+wait_until_loaded() {
+    max_wait="$1"
+    i=0
+    while [ "$i" -lt "$max_wait" ]; do
+        if driver_is_loaded; then
+            return 0
+        fi
+        /bin/sleep 1
+        i=$((i + 1))
+    done
+    return 1
+}
+
+# 4. 仅在驱动为新装、发生变更、或系统音频服务尚未加载时重载 coreaudiod
+if [ -n "$OLD_HASH" ] && [ "$OLD_HASH" = "$NEW_HASH" ] && driver_is_loaded; then
+    log "驱动版本未变更且已被 CoreAudio 加载，跳过重载音频服务"
+    exit 0
+fi
+
+# 首次安装时若系统已自动发现驱动，则无需打断音频服务
+if [ -z "$OLD_HASH" ] && driver_is_loaded; then
+    log "系统已自动加载虚拟声卡驱动，无需重载音频服务"
+    exit 0
+fi
+
+log "开始按需重载系统音频服务（coreaudiod）以激活虚拟声卡"
+if /bin/launchctl kickstart -kp system/com.apple.audio.coreaudiod >/dev/null 2>&1; then
+    if wait_until_loaded 6; then
+        log "虚拟声卡驱动已通过 launchctl kickstart 加载就绪"
+        exit 0
+    fi
+    log "launchctl kickstart 后驱动尚未就绪，尝试使用 killall coreaudiod 兜底重载"
+else
+    log "launchctl kickstart 受限，使用 killall coreaudiod 兜底重载"
+fi
+
+/usr/bin/killall -9 coreaudiod >/dev/null 2>&1 || true
+if wait_until_loaded 10; then
+    log "虚拟声卡驱动已重载就绪"
+else
+    log "驱动文件已安装完成，但暂未检测到在线设备；如输入法中未看到声卡，请重启一次 Mac"
+fi
+
+exit 0

@@ -394,7 +394,7 @@ h2{font-size:63px}h3{font-size:45px}
   </g>
 </svg>
         <h2>BeanMic.pkg</h2>
-        <p class="muted">首次使用，先安装虚拟声卡驱动<br>Recording Bean Audio 2ch</p>
+        <p class="muted">二合一安装包（M 芯片）<br>内置 Recording Bean Audio 2ch 声卡</p>
       </div>
       <div id="installed"><img class="logo" src="../../build/media/app-icon-512.png?installed" alt=""><h2>豆麦</h2><p class="muted">应用程序 · 英文名 BeanMic</p></div>
     </div>
@@ -684,7 +684,7 @@ function opener(t) {
   byId("heroModel").style.opacity = ease(t,.37,1.1);
 }
 
-// 安装前已经单独安装虚拟声卡。遇到首次拦截，确认包来源后再放行。
+// 二合一安装包已内置虚拟声卡驱动并自动重载音频服务。遇到首次拦截，确认包来源后再放行。
 function install(t) {
   const panes = [
     [4.40,"downloads","下载"],
@@ -706,7 +706,7 @@ function install(t) {
   byId("box").style.transform = `translateY(${-18*(1-ease(t,4.4,4.76))}px)`;
   const phase = t<8.27 ? 0 : t<8.65 ? 1 : t<9.12 ? 2 : 3;
   byId("installStep").textContent = ["简介","安装类型","正在安装","安装成功"][phase];
-  byId("installLabel").textContent = ["欢迎使用豆麦安装器","将豆麦装入「应用程序」","正在安装豆麦…","打开「豆麦」并允许蓝牙访问"][phase];
+  byId("installLabel").textContent = ["欢迎使用豆麦安装器","主程序 + 虚拟声卡一次安装","正在安装豆麦与虚拟声卡…","打开「豆麦」并允许蓝牙访问"][phase];
   byId("installerNext").textContent = ["继续","安装","安装中…","关闭"][phase];
   byId("fillInstall").style.width = ease(t,8.64,9.12)*100+"%";
 }

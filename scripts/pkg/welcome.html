@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<style>
+:root { color-scheme: light dark; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+  padding: 6px 2px;
+}
+h2 { font-size: 17px; margin: 0 0 10px 0; }
+ul { margin: 8px 0 12px 18px; padding: 0; }
+li { margin: 5px 0; }
+.note {
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.12);
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+<h2>安装豆麦（BeanMic）与专用虚拟声卡</h2>
+<p>本安装包适用于 <strong>Apple Silicon（M 系列芯片）</strong>、<strong>macOS 15.0 及以上</strong>，将一次为您安装以下两个独立组件：</p>
+<ul>
+  <li><strong>豆麦（BeanMic）主程序</strong>（MIT 开源许可）：安装至 <code>/Applications/BeanMic.app</code>，中文系统显示为「豆麦」。</li>
+  <li><strong>Recording Bean Audio 2ch 虚拟声卡驱动</strong>（GPL-3.0 独立系统组件）：安装至 <code>/Library/Audio/Plug-Ins/HAL/RecordingBeanAudio2ch.driver</code>，用于将录音豆实时语音送入豆包输入法、Typeless 等应用。</li>
+</ul>
+<div class="note">
+  <strong>说明：</strong>若系统尚未加载虚拟声卡，安装程序会在最后自动重载系统音频服务使其立即生效（正在播放的声音可能短暂中断约 1 秒），<strong>不会改动 Mac 系统默认输入输出，也无需重启电脑</strong>。
+</div>
+</body>
+</html>

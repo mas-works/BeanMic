@@ -14,29 +14,31 @@
 
 ![How BeanMic decodes the live BLE stream locally for dictation and exports offline recordings over Wi-Fi or Bluetooth](docs/assets/hero-overview.png)
 
-> **Disclaimer**: BeanMic is a personal, non-commercial open-source utility for macOS 15.0+ (macOS 14.2+ via source build). Product names such as Anker, soundcore Work, Typeless, Feishu/Lark, and Doubao IME are referenced solely to describe compatibility. This project is not affiliated with or endorsed by any vendor.
+> **Disclaimer**: BeanMic is a personal, non-commercial open-source utility for Apple Silicon (M-series) Macs running macOS 15.0+ (macOS 14.2+ via source build). Product names such as Anker, soundcore Work, Typeless, Feishu/Lark, and Doubao IME are referenced solely to describe compatibility. This project is not affiliated with or endorsed by any vendor.
 
 ---
 
 ## Install in 3 Minutes
 
-### Double-Click Installer (Recommended — No Xcode, Homebrew, or Terminal Needed)
+### Single Double-Click Installer (Recommended — Includes Virtual Audio Driver, No Terminal Needed)
 
 ![Double-click BeanMic.pkg, click Open Anyway in Privacy and Security, and install automatically into Applications](docs/assets/step-open-app.png)
 
-1. **Install the Virtual Audio Driver (One-Time)**:
-   Download and run the upstream universal installer (GPL-3.0, Apple Silicon + Intel):
-   👉 **[RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)**
-2. **Double-Click `BeanMic.pkg` & Allow in System Settings**:
+1. **Download & Double-Click `BeanMic.pkg` (All-in-One Installer)**:
    Download **`BeanMic.pkg`** from **[Releases](https://github.com/mas-works/BeanMic/releases/latest)** and double-click it:
+   - Installs both **BeanMic.app** (MIT) and the independent **Recording Bean Audio 2ch** virtual audio driver (GPL-3.0), clears quarantine attributes, and reloads CoreAudio automatically when needed (**usually no reboot required**);
    - Click **Done** on the unsigned installer warning → open **System Settings → Privacy & Security** → scroll to the bottom and click **Open Anyway** → confirm **Open Anyway**;
-   - Follow **Continue → Install** to install automatically into `/Applications` (displays as **BeanMic** in English macOS, **豆麦** in Simplified Chinese macOS).
-3. **Launch & Grant Bluetooth**:
+   - Follow **Continue → Agree → Install** to install into `/Applications` (displays as **BeanMic** in English macOS, **豆麦** in Simplified Chinese macOS).
+2. **Launch & Grant Bluetooth**:
    Open **BeanMic** from Applications or Spotlight (no second Gatekeeper prompt needed) and allow Bluetooth permission.
+   - Before your first recorder binding, `Recording Bean Audio 2ch` stays visible so you can immediately verify and select it in **Typeless** / **Doubao IME**; after binding, it automatically hides whenever disconnected or paused.
 
 <details>
-<summary><strong>Fallback if using the portable .zip archive</strong></summary>
+<summary><strong>Fallback if using the portable .zip archive or if the virtual mic does not appear yet</strong></summary>
 
+- The portable `.zip` contains only `BeanMic.app` (no driver); use **`BeanMic.pkg`** for first-time setup.
+- In the rare case `Recording Bean Audio 2ch` still does not appear in your dictation app after installing `BeanMic.pkg`, restart your Mac once.
+- If macOS reports the manually extracted `.zip` app is damaged:
 ```bash
 xattr -cr /Applications/BeanMic.app
 ```
@@ -44,15 +46,14 @@ xattr -cr /Applications/BeanMic.app
 </details>
 
 <details>
-<summary><strong>Developers / Intel Mac / macOS 14.2+: Build from Source</strong></summary>
+<summary><strong>Developers / macOS 14.2+: Build from Source</strong></summary>
 
 Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus` (`brew install opus`):
 
 ```bash
-./scripts/prepare-driver.sh          # Optional: build verified driver installer locally
 ./scripts/setup-local-signing.sh     # Recommended: stable local cert so rebuilds keep macOS TCC grants
-./scripts/verify.sh                  # Run all 207 offline tests + static audit + build
-./scripts/build.sh install           # Install to /Applications/BeanMic.app
+./scripts/verify.sh                  # Run all offline tests + static audit + build
+./scripts/build.sh pkg               # Build all-in-one BeanMic.pkg (verifies & compiles pinned upstream driver)
 ```
 
 *(For macOS 14.2–14.x, prefix build commands with `BEANMIC_MACOS_MIN=14.2`.)*
@@ -67,7 +68,7 @@ Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus`
 
 1. **Unbind from the Mobile Feishu App** *(firmware `05.00` has a single binding slot and wipes existing clips when switching accounts — sync important meetings first; skip if on `04.92`)*.
 2. **Bind to Your Mac**: Place the recorder coin **inside its charging case** (contacts seated), click **BeanMic → Find & Connect → Bind to This Mac**, then press the physical button on the charging case once within 60 seconds. Subsequent reconnects authenticate automatically.
-3. **Select Virtual Mic Once**: While BeanMic is armed, select **`Recording Bean Audio 2ch`** inside **Typeless** (or your preferred dictation app) and close Settings. Leave macOS System Settings default input/output untouched.
+3. **Select Virtual Mic Once**: Before your first binding, **`Recording Bean Audio 2ch`** stays visible; after binding, keep BeanMic armed (or click **Temporarily Show Virtual Mic** in the menu while disconnected). Select **`Recording Bean Audio 2ch`** inside **Typeless** (or your preferred dictation app) and close Settings. Leave macOS System Settings default input/output untouched.
 
    ![Typeless falls back to the built-in or wired microphone when standby is off and selects Recording Bean Audio 2ch when armed](docs/assets/step-autoswitch.png)
 
@@ -92,7 +93,7 @@ Requires Xcode Command Line Tools (`xcode-select --install`) and Homebrew `opus`
 
 | Component | Status | Notes |
 |---|---|---|
-| macOS | macOS 15.0+ (Apple Silicon & Intel) | Prebuilt Apple Silicon zip in Releases; Intel or macOS 14.2+ supported via source build |
+| macOS | Apple Silicon (M-series) macOS 15.0+ | Releases provide all-in-one Apple Silicon `BeanMic.pkg` (with bundled driver); macOS 14.2+ supported via source build |
 | Firmware `04.92` | ✅ Hardware Verified | Works without local binding |
 | Firmware `05.00` | ✅ Hardware Verified | Requires unbinding mobile app & local case-button binding; full feature support |
 | Other D3200 Firmware | 🧪 Experimental | Enable **"Allow unverified firmware (Experimental)"** in Settings |

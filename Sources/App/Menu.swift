@@ -67,6 +67,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var ticker: Timer?
     private var tickerInterval: TimeInterval = 0
     private var routeProbeUntil: Instant = 0
+    private var manualRevealVirtualMic = false
     private var releasingAt: Instant?
     private var cleanupIssue: String?
     private let hint = HintPanel()
@@ -146,6 +147,8 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !isSmoke, !catalogOnly else { return }
         let visible = VirtualMicPolicy.shouldBeVisible(
             autoHide: prefs.autoHideVirtualMic,
+            hasBinding: BindingStore().load() != nil,
+            manualReveal: manualRevealVirtualMic,
             armed: armed,
             probing: routeProbeUntil > 0,
             exporting: wifiExportActive || link?.isExporting == true || uploadingMinutes,
@@ -203,16 +206,40 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func headerSummary() -> String {
         if let cleanupIssue, !cleanupIssue.isEmpty { return cleanupIssue }
         if uploadingMinutes { return exportProgress ?? "正在上传飞书妙记…" }
-        guard let link else { return status }
+        guard let link else {
+            if status == "未连接" {
+                switch AudioInventory.driverStatus {
+                case .missing:
+                    return "未连接 · 虚拟声卡未安装"
+                case .installedNotLoaded:
+                    return "未连接 · 虚拟声卡已安装但未加载"
+                case .conflict:
+                    return "未连接 · 声卡设为系统默认，请先恢复原输入输出"
+                case .ready:
+                    return BindingStore().load() == nil
+                        ? "未连接 · 虚拟声卡已就绪（输入法可见）"
+                        : "未连接 · 虚拟声卡已就绪"
+                case .hidden:
+                    return "未连接 · 虚拟声卡已就绪（未待命自动隐藏）"
+                }
+            }
+            return status
+        }
         let batteryPart = link.battery.isEmpty ? "" : " · 电量 \(link.battery)"
         if link.waitingButton { return "录音豆\(batteryPart) · 等待按键确认" }
         if link.needsBind { return "录音豆\(batteryPart) · 需绑定本机" }
         if wifiExportActive || link.isExporting || uploadingMinutes { return exportProgress ?? "正在处理会议录音…" }
         guard link.ready else { return status }
-        if let id = AudioInventory.target, !AudioInventory.safe(id) {
+        switch AudioInventory.driverStatus {
+        case .conflict:
             return "声卡设为系统默认，请先恢复原输入输出"
+        case .installedNotLoaded:
+            return "专用虚拟声卡已安装但未加载（请重启 Mac）"
+        case .missing:
+            return "专用虚拟声卡未安装（请运行 BeanMic.pkg）"
+        case .hidden, .ready:
+            break
         }
-        if !AudioInventory.driverInstalled { return "专用虚拟声卡未安装" }
         if keepLiveStopping { return "录音豆\(batteryPart) · 正在清理极速缓存…" }
         if keepLive {
             if keepLiveGateOpen { return "录音豆\(batteryPart) · 极速收音中" }
@@ -236,10 +263,16 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let driver = AudioInventory.target
+        let driverStatus = AudioInventory.driverStatus
         if let link, link.ready, !wifiExportActive, !uploadingMinutes {
             link.refreshBatteryIfIdle()
         }
         row(headerSummary())
+        if driverStatus == .missing {
+            row("安装虚拟声卡说明（请运行 BeanMic.pkg）…", #selector(showDriverHelp))
+        } else if driverStatus == .installedNotLoaded {
+            row("虚拟声卡尚未加载（查看解决方法）…", #selector(showDriverHelp))
+        }
         menu.addItem(.separator())
 
         if routeProbeUntil > 0 {
@@ -291,6 +324,11 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             let hasBinding = BindingStore().load() != nil
             row(hasBinding ? "连接录音豆" : "查找并连接录音豆", #selector(connectPrimary))
+            if manualRevealVirtualMic {
+                row("完成输入法选麦（恢复自动隐藏声卡）", #selector(toggleManualRevealVirtualMic))
+            } else if driverStatus == .hidden {
+                row("临时显示虚拟声卡（去输入法选麦）", #selector(toggleManualRevealVirtualMic))
+            }
         }
 
         menu.addItem(.separator())
@@ -418,12 +456,14 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addItem(to: sub, "高级选项").submenu = advMenu
 
         sub.addItem(.separator())
-        let drvTag =
-            !AudioInventory.driverInstalled
-            ? "声卡未安装"
-            : (driver == nil
-                ? "声卡已自动隐藏"
-                : (AudioInventory.safe(driver!) ? "声卡就绪" : "声卡冲突"))
+        let drvTag: String
+        switch AudioInventory.driverStatus {
+        case .missing: drvTag = "声卡未安装"
+        case .installedNotLoaded: drvTag = "声卡未加载（需重启 Mac）"
+        case .hidden: drvTag = "声卡已就绪（自动隐藏）"
+        case .conflict: drvTag = "声卡冲突"
+        case .ready: drvTag = "声卡已就绪"
+        }
         if let link, !link.firmware.isEmpty {
             let bindTag = link.authState == .authenticated ? "已绑定" : (link.needsBind ? "未鉴权" : "免鉴权")
             let boxTag = link.boxBattery.isEmpty ? "" : " · 盒 \(link.boxBattery)"
@@ -468,8 +508,49 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleAutoHideVirtualMic() {
         prefs.autoHideVirtualMic.toggle()
+        if !prefs.autoHideVirtualMic { manualRevealVirtualMic = false }
         prefsStore.save(prefs)
         syncVirtualMicVisibility()
+    }
+
+    @objc private func toggleManualRevealVirtualMic() {
+        guard AudioInventory.driverInstalled else {
+            showDriverHelp()
+            return
+        }
+        manualRevealVirtualMic.toggle()
+        syncVirtualMicVisibility()
+        if manualRevealVirtualMic {
+            display("已临时显示虚拟声卡（去输入法选完可恢复自动隐藏）")
+        } else {
+            display("未连接")
+        }
+    }
+
+    @objc private func showDriverHelp() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        if AudioInventory.driverStatus == .installedNotLoaded {
+            alert.messageText = "虚拟声卡已安装，但系统音频服务尚未加载"
+            alert.informativeText = """
+                检测到驱动文件已存在于 /Library/Audio/Plug-Ins/HAL/RecordingBeanAudio2ch.driver，但 macOS 音频服务（coreaudiod）尚未加载它。
+
+                处理方式（任选其一）：
+                1. 重新双击运行 BeanMic.pkg 安装包，安装程序会自动清理隔离属性并重载系统音频服务；
+                2. 或者直接重启一次 Mac，开机后即可在豆包输入法 / Typeless 中看到 Recording Bean Audio 2ch。
+                """
+        } else {
+            alert.messageText = "尚未安装专用虚拟声卡"
+            alert.informativeText = """
+                BeanMic 需要专用虚拟声卡（Recording Bean Audio 2ch）把录音豆的实时声音传给豆包输入法 / Typeless 等应用。
+
+                处理方式：
+                • 请下载并双击运行完整版 BeanMic.pkg 安装包（已内置主程序与虚拟声卡驱动，一次装好并自动生效）。
+                • 如之前仅解压了便携 .zip 包，请改用 BeanMic.pkg 安装即可。
+                """
+        }
+        alert.addButton(withTitle: "知道了")
+        alert.runModal()
     }
 
     @objc private func selectHotStandbyMode(_ item: NSMenuItem) {
@@ -604,6 +685,8 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     } else if self.prefs.autoArmOnConnect || self.pendingRestoreArmedAfterReconnect {
                         self.pendingRestoreArmedAfterReconnect = false
                         self.armStandby(interactive: false)
+                    } else {
+                        self.syncVirtualMicVisibility()
                     }
                 }
             }
@@ -704,8 +787,12 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         guard AudioInventory.driverInstalled else {
-            if interactive { notice("专用虚拟声卡未安装") }
-            else { display("专用虚拟声卡未安装") }
+            let msg =
+                AudioInventory.driverStatus == .installedNotLoaded
+                ? "专用虚拟声卡已安装但尚未加载，请重启 Mac 或重新运行 BeanMic.pkg"
+                : "专用虚拟声卡未安装，请运行 BeanMic.pkg 完成安装"
+            if interactive { notice(msg) }
+            else { display(msg) }
             return
         }
         if !FirmwareSupport.isAllowed(bean.firmware, allowUnverified: prefs.allowUnverifiedFirmware) {
@@ -740,6 +827,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         cleanupIssue = nil
         cleanup = prefs.autoCleanup
+        manualRevealVirtualMic = false
         lastReading = nil
         output = BeanOutput(id: id)
         gate = TriggerGate()
@@ -1792,6 +1880,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pendingRestoreArmedAfterReconnect = false
         cleanupWifiState()
         routeProbeUntil = 0
+        manualRevealVirtualMic = false
         link?.disconnect()
         link = nil
         output?.close()

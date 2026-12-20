@@ -1,0 +1,18 @@
+#!/bin/sh
+set -u
+
+HAL_DIR="/Library/Audio/Plug-Ins/HAL"
+DRIVER="$HAL_DIR/RecordingBeanAudio2ch.driver"
+BIN="$DRIVER/Contents/MacOS/RecordingBeanAudio"
+STATE_FILE="$HAL_DIR/.beanmic-driver-prev.sha256"
+
+umask 077
+/bin/rm -f "$STATE_FILE" 2>/dev/null || true
+if [ -f "$BIN" ]; then
+    OLD_HASH="$(/usr/bin/shasum -a 256 "$BIN" 2>/dev/null | /usr/bin/awk '{print $1}')"
+    if [ -n "$OLD_HASH" ]; then
+        printf '%s\n' "$OLD_HASH" > "$STATE_FILE" 2>/dev/null || true
+    fi
+fi
+
+exit 0

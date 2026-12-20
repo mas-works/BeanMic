@@ -5,6 +5,7 @@ import CoreAudio
 enum AudioInventory {
     static let uid = "RecordingBeanAudio2ch_UID"
     static let title = "Recording Bean Audio 2ch"
+    static let driverBundlePath = "/Library/Audio/Plug-Ins/HAL/RecordingBeanAudio2ch.driver"
     static let appID = "now.typeless.desktop"
     static let doubaoImeID = "com.bytedance.inputmethod.doubaoime"
     private static let system = AudioObjectID(kAudioObjectSystemObject)
@@ -51,6 +52,43 @@ enum AudioInventory {
         }
     }
     static var driverInstalled: Bool { target != nil || boxID != nil }
+    static var driverBundleExistsOnDisk: Bool {
+        FileManager.default.fileExists(atPath: driverBundlePath)
+    }
+
+    enum DriverStatus: Equatable {
+        case missing
+        case installedNotLoaded
+        case hidden
+        case conflict
+        case ready
+    }
+
+    static func classifyDriverStatus(
+        targetExists: Bool,
+        targetSafe: Bool,
+        boxExists: Bool,
+        bundleOnDisk: Bool
+    ) -> DriverStatus {
+        if targetExists {
+            return targetSafe ? .ready : .conflict
+        }
+        if boxExists {
+            return .hidden
+        }
+        return bundleOnDisk ? .installedNotLoaded : .missing
+    }
+
+    static var driverStatus: DriverStatus {
+        let currentTarget = target
+        return classifyDriverStatus(
+            targetExists: currentTarget != nil,
+            targetSafe: currentTarget.map(safe) ?? false,
+            boxExists: boxID != nil,
+            bundleOnDisk: driverBundleExistsOnDisk
+        )
+    }
+
     static var isVirtualMicVisible: Bool {
         if target != nil { return true }
         guard let box = boxID else { return false }
@@ -146,6 +184,8 @@ enum AudioInventory {
 enum VirtualMicPolicy {
     static func shouldBeVisible(
         autoHide: Bool,
+        hasBinding: Bool = true,
+        manualReveal: Bool = false,
         armed: Bool,
         probing: Bool,
         exporting: Bool,
@@ -153,8 +193,9 @@ enum VirtualMicPolicy {
         quitting: Bool
     ) -> Bool {
         if !autoHide { return true }
+        if !hasBinding { return true }
         if quitting || closing || exporting { return false }
-        return armed || probing
+        return armed || probing || manualReveal
     }
 }
 

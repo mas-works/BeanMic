@@ -21,16 +21,20 @@ jobs:
       - name: Run full verification and build
         run: ./scripts/verify.sh
 
-      - name: Package BeanMic.pkg installer, .zip archive and SHA256SUMS
+      - name: Package unified BeanMic.pkg installer, .zip archive, GPL driver source and SHA256SUMS
         env:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p release-assets
           pkg_name="BeanMic.pkg"
           zip_name="BeanMic-${TAG}-macos-arm64.zip"
-          BEANMIC_PKG_VERSION="${TAG#v}" BEANMIC_PKG_OUT="release-assets/${pkg_name}" ./scripts/build.sh pkg
+          driver_src_name="RecordingBeanAudio2ch-1.0.1-source.tar.gz"
+          BEANMIC_PKG_VERSION="${TAG#v}" \
+            BEANMIC_PKG_OUT="release-assets/${pkg_name}" \
+            BEANMIC_DRIVER_SOURCE_OUT="release-assets/${driver_src_name}" \
+            ./scripts/build.sh pkg
           ditto -c -k --sequesterRsrc --keepParent build/BeanMic.app "release-assets/${zip_name}"
-          (cd release-assets && shasum -a 256 "${pkg_name}" "${zip_name}" > SHA256SUMS.txt)
+          (cd release-assets && shasum -a 256 "${pkg_name}" "${zip_name}" "${driver_src_name}" > SHA256SUMS.txt)
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
 
@@ -40,24 +44,29 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cat > release-notes.md <<'EOF'
-          ## BeanMic（豆麦）${TAG} · Apple Silicon macOS 15.0+
+          ## BeanMic（豆麦）${TAG} · Apple Silicon（M 芯片）macOS 15.0+
 
-          ### 3 步直装（免编译、免拖拽、免敲终端命令）
+          ### 1 个安装包直装（已内置虚拟声卡，免单独装驱动、免敲终端）
 
-          1. **先安装独立虚拟声卡（首次只需装一次）**：下载并安装上游通用驱动包 [RecordingBeanAudio2ch-1.0.1-universal.pkg](https://github.com/maple-space/open-recording-bean/releases/tag/audio-v1.0.1)（独立 GPL-3.0 组件）。
-          2. **下载并双击本页的 `BeanMic.pkg`**：
-             - 免费开源版未做 Apple 公证，首次双击会提示「未打开 “BeanMic.pkg”」→ 点 **「完成」**；
-             - 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** → 在弹窗中再点一次 **「仍要打开」**；
-             - 安装器打开后一路点 **「继续 → 安装」**，会自动装入「应用程序」，中文系统显示为 **「豆麦」**（英文系统显示为 **「BeanMic」**），装完直接打开无需再次放行。
-          3. 允许蓝牙权限后，按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成 05.00 充电盒按键绑定即可开始使用。
+          1. **下载并双击本页的 `BeanMic.pkg`**：
+             - 已内置 **豆麦（BeanMic）主程序（MIT）** 与 **Recording Bean Audio 2ch 虚拟声卡驱动（GPL-3.0 独立组件）**，安装完成后会自动清理隔离属性并按需重载系统音频服务，**通常无需重启电脑**；
+             - 因免费开源版未做 Apple 开发者公证，首次双击会提示「未打开 “BeanMic.pkg”」→ 先点 **「完成」**；
+             - 打开 **系统设置 → 隐私与安全性** → 拉到底部点 **「仍要打开」** → 在二次确认弹窗中再点一次 **「仍要打开」**；
+             - 安装器打开后一路点 **「继续 → 同意 → 安装」** 并输入本机开机密码，装完会在「应用程序」出现 **「豆麦」**（英文系统显示为 **「BeanMic」**），且虚拟声卡自动加载生效。
+          2. **打开「豆麦」并选麦 / 绑定**：
+             - 在首次绑定录音豆之前，虚拟声卡 `Recording Bean Audio 2ch` 会保持可见，你可以直接在 **豆包输入法 / Typeless** 的麦克风设置中看到它；
+             - 允许蓝牙权限后，按 [README 首次使用步骤](https://github.com/mas-works/BeanMic#首次使用步骤) 完成 `05.00` 充电盒按键绑定即可开始使用。
 
-          > **说明**：本页同时提供便携 `.zip` 包；Intel Mac 或 macOS 14.2+ 用户请参考 README 中的「从源码编译」折叠说明。
+          > **说明**：
+          > - 仅支持 **Apple Silicon（M 系列芯片）macOS 15.0+** 预编译直装。
+          > - 本页同时附带便携 `.zip`（仅主程序）以及符合 GPL-3.0 协议要求的驱动对应源码包 `RecordingBeanAudio2ch-1.0.1-source.tar.gz`。
           EOF
           sed -i '' "s/\${TAG}/${TAG}/g" release-notes.md
 
           gh release create "$TAG" \
             "release-assets/BeanMic.pkg" \
             "release-assets/BeanMic-${TAG}-macos-arm64.zip" \
+            "release-assets/RecordingBeanAudio2ch-1.0.1-source.tar.gz" \
             "release-assets/SHA256SUMS.txt" \
             --title "BeanMic（豆麦）${TAG}" \
             --notes-file release-notes.md
