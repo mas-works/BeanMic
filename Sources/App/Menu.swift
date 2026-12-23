@@ -50,6 +50,23 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         prefs.keepLiveIdleMinutes > 0 ? "空闲 \(prefs.keepLiveIdleMinutes) 分钟自动休眠" : "需手动关闭"
     }
 
+    private struct AutoReconnectContext {
+        let deviceId: UUID?
+        let disconnectedAt: Instant
+        let retryStartedAt: Instant
+        let restoreArmed: Bool
+        let restoreKeepLive: Bool
+        let reasonLabel: String
+    }
+
+    private var autoReconnect: AutoReconnectContext?
+    private var autoReconnectWork: DispatchWorkItem?
+    private var autoReconnectScanning = false
+    private var sleepReconnectSnapshot: AutoReconnectContext?
+    private var isSystemSleeping = false
+    private var pendingOrphan: OrphanedRecording?
+    private var recentProblemDrop: (at: Instant, wasArmed: Bool, wasKeepLive: Bool)?
+
     private var uploadingMinutes = false
     private var exportProgress: String?
     private var wifiExportActive = false
@@ -116,6 +133,11 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         center.addObserver(
             self, selector: #selector(sleeping), name: NSWorkspace.sessionDidResignActiveNotification,
             object: nil)
+        center.addObserver(
+            self, selector: #selector(wokeUp), name: NSWorkspace.didWakeNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(wokeUp), name: NSWorkspace.sessionDidBecomeActiveNotification,
+            object: nil)
         if isSmoke {
             menuNeedsUpdate(menu)
             print("菜单冷启动通过 · \(menu.items.count) 项 · 蓝牙与按键监听均关闭")
@@ -179,6 +201,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return ("mic", "")
         }
         if routeProbeUntil > 0 { return ("antenna.radiowaves.left.and.right", " 检测…") }
+        if autoReconnect != nil { return ("dot.radiowaves.left.and.right", "") }
         return ("mic.slash", "")
     }
 
@@ -207,6 +230,11 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let cleanupIssue, !cleanupIssue.isEmpty { return cleanupIssue }
         if uploadingMinutes { return exportProgress ?? "正在上传飞书妙记…" }
         guard let link else {
+            if autoReconnect != nil {
+                return activePendingOrphan() != nil
+                    ? "等待录音豆回到附近自动重连（将清理残留录音）…"
+                    : "等待录音豆回到附近自动重连…"
+            }
             if status == "未连接" {
                 switch AudioInventory.driverStatus {
                 case .missing:
@@ -321,6 +349,14 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else if uploadingMinutes {
             row(exportProgress ?? "正在上传飞书妙记…")
+        } else if autoReconnect != nil {
+            row("立即重连录音豆", #selector(reconnectNow))
+            row("取消自动重连", #selector(cancelAutoReconnect))
+            if manualRevealVirtualMic {
+                row("完成输入法选麦（恢复自动隐藏声卡）", #selector(toggleManualRevealVirtualMic))
+            } else if driverStatus == .hidden {
+                row("临时显示虚拟声卡（去输入法选麦）", #selector(toggleManualRevealVirtualMic))
+            }
         } else {
             let hasBinding = BindingStore().load() != nil
             row(hasBinding ? "连接录音豆" : "查找并连接录音豆", #selector(connectPrimary))
@@ -620,15 +656,105 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func connectPrimary() {
+        clearAutoReconnectState()
         startScan(useSavedDevice: true)
     }
 
     @objc private func rescanAll() {
+        clearAutoReconnectState()
         startScan(useSavedDevice: false)
     }
 
+    @objc private func reconnectNow() {
+        guard let ctx = autoReconnect else {
+            connectPrimary()
+            return
+        }
+        autoReconnectWork?.cancel()
+        autoReconnectWork = nil
+        guard link == nil, !armed else { return }
+        autoReconnectScanning = false
+        startScan(
+            useSavedDevice: true,
+            preferredDeviceID: ctx.deviceId,
+            scanTimeout: 25,
+            initialStatus: "正在重新连接录音豆…",
+            silentAutoReconnect: false
+        )
+    }
+
+    @objc private func cancelAutoReconnect() {
+        clearAutoReconnectState()
+        sleepReconnectSnapshot = nil
+        if link != nil {
+            shutdown()
+        } else {
+            cleanupIssue = nil
+            display("未连接")
+        }
+    }
+
+    private func activePendingOrphan(now: Instant = uptime()) -> OrphanedRecording? {
+        guard let orphan = pendingOrphan else { return nil }
+        if now - orphan.disconnectedAt > ReconnectPolicy.orphanMaxAge {
+            pendingOrphan = nil
+            return nil
+        }
+        return orphan
+    }
+
+    private func clearAutoReconnectState() {
+        autoReconnectWork?.cancel()
+        autoReconnectWork = nil
+        autoReconnect = nil
+        autoReconnectScanning = false
+    }
+
+    private func startAutoReconnect(_ ctx: AutoReconnectContext, initialDelay: TimeInterval) {
+        guard !isSmoke, !FieldCheck.active, !quitting, !isSystemSleeping else { return }
+        autoReconnectWork?.cancel()
+        autoReconnect = ctx
+        autoReconnectScanning = false
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.autoReconnectWork = nil
+            guard let active = self.autoReconnect, !self.isSystemSleeping, !self.closing, !self.quitting,
+                !self.uploadingMinutes, !self.wifiExportActive, self.link == nil, !self.armed
+            else { return }
+            self.startScan(
+                useSavedDevice: true,
+                preferredDeviceID: active.deviceId,
+                scanTimeout: ReconnectPolicy.scanTimeout,
+                initialStatus: "正在等待录音豆回到附近…",
+                silentAutoReconnect: true
+            )
+        }
+        autoReconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + initialDelay, execute: work)
+    }
+
+    private func scheduleNextAutoReconnect(_ ctx: AutoReconnectContext) {
+        let elapsed = max(0, uptime() - ctx.retryStartedAt)
+        guard let delay = ReconnectPolicy.retryDelay(elapsed: elapsed) else {
+            clearAutoReconnectState()
+            cleanupIssue = nil
+            display("未连接")
+            return
+        }
+        display(
+            activePendingOrphan() != nil
+                ? "等待录音豆回到附近自动重连（将清理残留录音）…"
+                : "等待录音豆回到附近自动重连…"
+        )
+        startAutoReconnect(ctx, initialDelay: delay)
+    }
+
     private func startScan(
-        useSavedDevice: Bool, scanTimeout: TimeInterval = 25, initialStatus: String = "正在查找录音豆…"
+        useSavedDevice: Bool,
+        preferredDeviceID: UUID? = nil,
+        scanTimeout: TimeInterval = 25,
+        initialStatus: String = "正在查找录音豆…",
+        silentAutoReconnect: Bool = false
     ) {
         guard link == nil, !armed else { return }
         wifiReconnectWork?.cancel()
@@ -636,12 +762,17 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cleanupIssue = nil
         didInitialReady = false
         askedToConnect = false
+        autoReconnectScanning = silentAutoReconnect
         let bean = Recorder()
+        bean.orphanToRecover = activePendingOrphan()
         if FieldCheck.active, let index = CommandLine.arguments.firstIndex(of: "--device"),
             CommandLine.arguments.indices.contains(index + 1),
             let known = UUID(uuidString: CommandLine.arguments[index + 1])
         {
             bean.known = known
+        } else if let preferredDeviceID {
+            bean.known = preferredDeviceID
+            bean.autoConnectSingle = true
         } else if useSavedDevice, let saved = bean.savedDeviceID {
             bean.known = saved
             bean.autoConnectSingle = true
@@ -664,6 +795,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if bean.waitingButton {
                 self.hint.show("请 60 秒内按一下充电盒按键确认绑定", color: .systemBlue)
             } else if bean.needsBind {
+                self.clearAutoReconnectState()
                 self.hint.show("请在菜单点「绑定到本机 Mac」完成 05.00 鉴权", color: .systemOrange, temporary: true)
                 if self.catalogOnly {
                     self.shutdown()
@@ -673,25 +805,78 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if !self.keepLive && self.job == nil { self.hint.hide() }
                 if !self.didInitialReady {
                     self.didInitialReady = true
+                    let reconnectCtx = self.autoReconnect
+                    self.clearAutoReconnectState()
+                    self.sleepReconnectSnapshot = nil
+                    self.pendingOrphan = nil
+                    self.recentProblemDrop = nil
                     FieldCheck.report("电量 \(bean.battery)")
+                    if let recovered = bean.recoveredOrphanResult {
+                        let hudMsg: String
+                        let hudColor: NSColor
+                        switch recovered {
+                        case .cleaned:
+                            hudMsg = "已自动重连，并停止清理了断连前残留录音"
+                            hudColor = .systemGreen
+                        case .alreadyEnded(_, deleted: true):
+                            hudMsg = "已自动重连，并清理了断连前残留录音"
+                            hudColor = .systemGreen
+                        case .stoppedKept:
+                            hudMsg = "已自动重连，并停止了断连前残留录音（已保留）"
+                            hudColor = .systemBlue
+                        case .alreadyEnded(_, deleted: false):
+                            hudMsg = "已自动重连，但残留录音未确认删除，请核对目录"
+                            hudColor = .systemOrange
+                        }
+                        self.display(hudMsg)
+                        if self.prefs.showFloatingHud || reconnectCtx != nil {
+                            self.hint.show(hudMsg, color: hudColor, temporary: true)
+                        }
+                    }
                     if self.catalogOnly {
                         self.shutdown()
                         return
                     }
+                    let shouldRestoreKeepLive =
+                        reconnectCtx.map {
+                            ReconnectPolicy.shouldRestoreKeepLive(
+                                wasKeepLive: $0.restoreKeepLive,
+                                disconnectedFor: max(0, uptime() - $0.disconnectedAt),
+                                idleMinutes: self.prefs.keepLiveIdleMinutes
+                            )
+                        } ?? false
                     if self.guided, bean.firmware == "05.00" {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                             self?.armStandby(interactive: false)
                         }
-                    } else if self.prefs.autoArmOnConnect || self.pendingRestoreArmedAfterReconnect {
+                    } else if self.prefs.autoArmOnConnect || self.pendingRestoreArmedAfterReconnect
+                        || (reconnectCtx?.restoreArmed ?? false)
+                    {
                         self.pendingRestoreArmedAfterReconnect = false
                         self.armStandby(interactive: false)
+                        if shouldRestoreKeepLive && self.armed && !self.keepLive {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak bean] in
+                                guard let self, let bean, self.link === bean, bean.ready,
+                                    self.armed, !self.keepLive, self.job == nil,
+                                    !self.closing, !self.quitting
+                                else { return }
+                                self.startKeepLive()
+                            }
+                        }
                     } else {
                         self.syncVirtualMicVisibility()
                     }
                 }
             }
         }
-        bean.lost = { [weak self] msg in self?.shutdown(error: msg) }
+        bean.onLoss = { [weak self, weak bean] msg, reason in
+            guard let self, let bean else { return }
+            self.handleRecorderLoss(message: msg, reason: reason, from: bean)
+        }
+        bean.lost = { [weak self, weak bean] msg in
+            guard let self, let bean else { return }
+            self.handleRecorderLoss(message: msg, reason: .protocolError, from: bean)
+        }
         bean.unbound = { [weak self] msg in self?.shutdown(noticeMessage: msg) }
         bean.pcm = { [weak self] pcm in
             guard let self, !self.closing else { return }
@@ -763,6 +948,10 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "取消")
         alert.addButton(withTitle: "确认解绑")
         guard alert.runModal() == .alertSecondButtonReturn, self.link === bean, bean.ready else { return }
+        clearAutoReconnectState()
+        sleepReconnectSnapshot = nil
+        pendingOrphan = nil
+        recentProblemDrop = nil
         if armed {
             output?.close()
             output = nil
@@ -1797,7 +1986,10 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func finished(_ result: Finish) {
         FieldCheck.report("实时解码 \(samples) 样本，峰值 \(peak)，缺帧 \(link?.gaps ?? 0)")
+        let now = uptime()
         let wasKeepLive = keepLive || keepLiveStopping
+        let wasArmed = armed
+        let finishedFileId = job?.file
         keepLive = false
         keepLiveGateOpen = false
         keepLiveReady = false
@@ -1822,6 +2014,18 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             msg = wasKeepLive ? "已退出极速模式并清理 · 回到按需待命" : "按需待命"
             cleanupIssue = nil
         case .problem(let why):
+            // 带着录音豆离开时，往往会先触发 2s 音频流超时并进入停录超时，随后蓝牙才彻底断开；
+            // 提前记下本次 fileId 与断连前模式，确保紧接着蓝牙断开后自动重连能准确收尾并恢复。
+            if let fileId = finishedFileId {
+                pendingOrphan = OrphanedRecording(
+                    deviceId: link?.lastConnectedDeviceID ?? link?.savedDeviceID,
+                    fileId: fileId,
+                    allowCleanup: cleanup,
+                    wasKeepLive: wasKeepLive,
+                    disconnectedAt: now
+                )
+            }
+            recentProblemDrop = (at: now, wasArmed: wasArmed, wasKeepLive: wasKeepLive)
             link?.markSnapshotDirty()
             cleanupIssue = why
             if closing || link?.ready != true {
@@ -1832,6 +2036,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             disArmAfterJob = false
             setTimer(interval: 0.15)
             syncVirtualMicVisibility()
+            link?.orphanToRecover = activePendingOrphan(now: now)
             link?.refreshLibrary()
             notice(why, alwaysHud: true)
             return
@@ -1871,13 +2076,102 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func shutdown(error: String? = nil, noticeMessage: String? = nil) {
+    private func handleRecorderLoss(message: String, reason: RecorderLossReason, from bean: Recorder) {
+        guard self.link === bean else { return }
+        let now = uptime()
+        let devId = bean.lastConnectedDeviceID ?? bean.savedDeviceID
+        if let fileId = job?.file {
+            pendingOrphan = OrphanedRecording(
+                deviceId: devId,
+                fileId: fileId,
+                allowCleanup: cleanup,
+                wasKeepLive: keepLive || keepLiveStopping,
+                disconnectedAt: now
+            )
+        }
+
+        // 后台自动重连扫描阶段：未发现设备或闪断时静默按退避重试，遇到外部会议录音或蓝牙不可用则立刻停止。
+        if autoReconnectScanning, let ctx = autoReconnect {
+            switch reason {
+            case .scanTimeout, .connectFailed, .bluetoothDropped:
+                shutdown(preserveAutoReconnect: true, silent: true)
+                if !isSystemSleeping {
+                    scheduleNextAutoReconnect(ctx)
+                }
+                return
+            case .externalRecording:
+                pendingOrphan = nil
+                clearAutoReconnectState()
+                shutdown(error: message)
+                return
+            case .bluetoothUnavailable, .protocolError:
+                clearAutoReconnectState()
+                shutdown(error: message)
+                return
+            }
+        }
+
+        if reason == .externalRecording {
+            pendingOrphan = nil
+            clearAutoReconnectState()
+            shutdown(error: message)
+            return
+        }
+
+        let recentDrop = recentProblemDrop.flatMap { (now - $0.at <= 20) ? $0 : nil }
+        let shouldAutoReconnect =
+            !isSmoke && !FieldCheck.active && !closing && !quitting && !wifiExportActive
+            && reason == .bluetoothDropped
+            && (didInitialReady || job != nil || keepLive || recentDrop != nil)
+
+        if shouldAutoReconnect {
+            let ctx = AutoReconnectContext(
+                deviceId: devId,
+                disconnectedAt: now,
+                retryStartedAt: now,
+                restoreArmed: armed || (recentDrop?.wasArmed ?? false) || prefs.autoArmOnConnect,
+                restoreKeepLive: keepLive || (recentDrop?.wasKeepLive ?? false),
+                reasonLabel: "蓝牙断开"
+            )
+            recentProblemDrop = nil
+            if isSystemSleeping {
+                if sleepReconnectSnapshot == nil { sleepReconnectSnapshot = ctx }
+                shutdown(preserveAutoReconnect: false, silent: true)
+                return
+            }
+            shutdown(preserveAutoReconnect: false, silent: true)
+            let waitMsg =
+                activePendingOrphan(now: now) != nil
+                ? "蓝牙已断开，回来后将自动重连并清理残留录音"
+                : "蓝牙已断开，回来后将自动重连"
+            display(waitMsg)
+            if prefs.showFloatingHud {
+                hint.show(waitMsg, color: .systemOrange, temporary: true)
+            }
+            startAutoReconnect(ctx, initialDelay: 3.0)
+            return
+        }
+
+        shutdown(error: message)
+    }
+
+    private func shutdown(
+        error: String? = nil,
+        noticeMessage: String? = nil,
+        preserveAutoReconnect: Bool = false,
+        silent: Bool = false
+    ) {
         stopTimer()
         wifiSessionToken += 1
         wifiReconnectWork?.cancel()
         wifiReconnectWork = nil
         wifiRestoreArmed = false
         pendingRestoreArmedAfterReconnect = false
+        if !preserveAutoReconnect {
+            clearAutoReconnectState()
+        } else {
+            autoReconnectScanning = false
+        }
         cleanupWifiState()
         routeProbeUntil = 0
         manualRevealVirtualMic = false
@@ -1899,7 +2193,9 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gate = TriggerGate()
         syncVirtualMicVisibility()
         hint.hide()
-        if let error {
+        if silent {
+            cleanupIssue = nil
+        } else if let error {
             cleanupIssue = error
             notice(error, alwaysHud: true)
         } else if let noticeMessage {
@@ -1932,17 +2228,59 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.addButton(withTitle: "释放蓝牙")
             guard alert.runModal() == .alertSecondButtonReturn else { return }
         }
+        clearAutoReconnectState()
+        sleepReconnectSnapshot = nil
         deactivate()
     }
 
     @objc private func sleeping() {
-        if link != nil {
+        isSystemSleeping = true
+        if let existing = autoReconnect {
+            if sleepReconnectSnapshot == nil { sleepReconnectSnapshot = existing }
+            clearAutoReconnectState()
+            if link != nil { shutdown(preserveAutoReconnect: false, silent: true) }
+            return
+        }
+        if let currentLink = link {
+            if sleepReconnectSnapshot == nil && (didInitialReady || job != nil || keepLive) {
+                let now = uptime()
+                sleepReconnectSnapshot = AutoReconnectContext(
+                    deviceId: currentLink.lastConnectedDeviceID ?? currentLink.savedDeviceID,
+                    disconnectedAt: now,
+                    retryStartedAt: now,
+                    restoreArmed: armed || prefs.autoArmOnConnect,
+                    restoreKeepLive: keepLive,
+                    reasonLabel: "系统休眠"
+                )
+            }
             deactivate("系统休眠，已自动收尾并断开")
         } else if routeProbeUntil > 0 {
             cancelProbe()
         }
     }
-    @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func wokeUp() {
+        isSystemSleeping = false
+        guard !isSmoke, !FieldCheck.active, !quitting else { return }
+        guard let snap = sleepReconnectSnapshot else { return }
+        sleepReconnectSnapshot = nil
+        let ctx = AutoReconnectContext(
+            deviceId: snap.deviceId,
+            disconnectedAt: snap.disconnectedAt,
+            retryStartedAt: uptime(),
+            restoreArmed: snap.restoreArmed,
+            restoreKeepLive: snap.restoreKeepLive,
+            reasonLabel: snap.reasonLabel
+        )
+        display("系统已唤醒，即将自动重连录音豆…")
+        startAutoReconnect(ctx, initialDelay: 2.0)
+    }
+
+    @objc private func quit() {
+        clearAutoReconnectState()
+        sleepReconnectSnapshot = nil
+        NSApp.terminate(nil)
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if job != nil {
             quitting = true

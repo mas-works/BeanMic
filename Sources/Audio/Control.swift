@@ -60,6 +60,45 @@ struct Clip: Equatable {
 }
 typealias Library = [UInt32: Clip]
 
+// 意外断连时记录的本机孤儿录音上下文：重连后仅在精确匹配 fileId 时才自动停录与按策略清理。
+struct OrphanedRecording: Equatable {
+    let deviceId: UUID?
+    let fileId: UInt32
+    let allowCleanup: Bool
+    let wasKeepLive: Bool
+    let disconnectedAt: Instant
+}
+
+enum OrphanRecoveryResult: Equatable {
+    case cleaned(UInt32)
+    case stoppedKept(UInt32)
+    case alreadyEnded(UInt32, deleted: Bool)
+}
+
+// 意外断连 / 锁屏唤醒后的自动重连退避与模式恢复策略。
+struct ReconnectPolicy {
+    static let maxWindow: TimeInterval = 2 * 3600
+    static let orphanMaxAge: TimeInterval = 12 * 3600
+    static let scanTimeout: TimeInterval = 6.0
+
+    static func retryDelay(elapsed: TimeInterval) -> TimeInterval? {
+        guard elapsed >= 0, elapsed < maxWindow else { return nil }
+        if elapsed < 300 { return 10.0 }
+        if elapsed < 1800 { return 25.0 }
+        return 60.0
+    }
+
+    static func shouldRestoreKeepLive(
+        wasKeepLive: Bool,
+        disconnectedFor: TimeInterval,
+        idleMinutes: Int
+    ) -> Bool {
+        guard wasKeepLive else { return false }
+        if idleMinutes <= 0 { return true }
+        return disconnectedFor < TimeInterval(idleMinutes * 60)
+    }
+}
+
 enum BeanCommand: Equatable {
     case info
     case list(UInt16)

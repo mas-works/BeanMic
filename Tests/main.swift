@@ -982,6 +982,144 @@ func checkV04Optimizations() throws {
     print("通过    0.5 偏好持久化、虚拟声卡自动显隐策略、固件兼容策略、快速开录通道、长会话安全清理与 Wi-Fi SoftAP/WSS 协议")
 }
 
+func checkOrphanRecoveryAndReconnect() throws {
+    // 1. ReconnectPolicy 退避窗口与模式恢复策略
+    expect(ReconnectPolicy.retryDelay(elapsed: 0) == 10.0, "断连前 5 分钟每 10 秒重试")
+    expect(ReconnectPolicy.retryDelay(elapsed: 299) == 10.0, "断连 299 秒仍每 10 秒重试")
+    expect(ReconnectPolicy.retryDelay(elapsed: 600) == 25.0, "断连 5~30 分钟每 25 秒重试")
+    expect(ReconnectPolicy.retryDelay(elapsed: 2400) == 60.0, "断连 30 分钟~2 小时每 60 秒重试")
+    expect(ReconnectPolicy.retryDelay(elapsed: 7200) == nil, "超过 2 小时自动停止后台重连")
+    expect(
+        ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 300, idleMinutes: 20),
+        "离开未超过极速空闲休眠时间时恢复极速热待命")
+    expect(
+        !ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 1500, idleMinutes: 20),
+        "离开超过极速空闲休眠时间时退回省电按需待命")
+    expect(
+        ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 3600, idleMinutes: 0),
+        "常开热待命模式离开 1 小时仍恢复极速热待命")
+    expect(
+        !ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: false, disconnectedFor: 10, idleMinutes: 20),
+        "断连前未开极速模式时不擅自开启")
+
+    func makeInfo(recording: Bool, fw: String = "05.00") -> [UInt8] {
+        var b = [UInt8](repeating: 0, count: 65)
+        b.replaceSubrange(3..<8, with: Array(fw.utf8))
+        b[50] = recording ? 1 : 0
+        return b
+    }
+
+    func finishSessionHandshake(_ bean: Recorder, writes: [Data]) throws {
+        let devSess = P256.KeyAgreement.PrivateKey()
+        let hostPub = try P256.KeyAgreement.PublicKey(x963Representation: Data(writes[0].dropFirst(9).dropLast()))
+        let secret = try devSess.sharedSecretFromKeyAgreement(with: hostPub)
+        try bean.mockNotification(
+            response(0x2e, 1, Array(devSess.publicKey.x963Representation) + secret.withUnsafeBytes { Array($0) }))
+    }
+
+    let existingMeeting = Clip(id: 1_765_800_100, end: 1_765_800_200, ms: 100_000)
+
+    // 2. 无孤儿记录且设备在录音：必须直接拒绝，绝不发送控制指令
+    let beanExternalNoOrphan = Recorder(store: tempStore("orphan-none"))
+    var wNoOrphan: [Data] = []
+    var lossReason1: RecorderLossReason?
+    beanExternalNoOrphan.mockSend = { wNoOrphan.append($0) }
+    beanExternalNoOrphan.onLoss = { _, r in lossReason1 = r }
+    try beanExternalNoOrphan.mockNotification(response(1, 1, makeInfo(recording: true)))
+    expect(
+        lossReason1 == .externalRecording && wNoOrphan.isEmpty && !beanExternalNoOrphan.ready,
+        "无孤儿凭证时遇到设备录音直接拒绝接管")
+
+    // 3. 有孤儿记录（且模拟 BLE RPA 随机地址轮换导致 CBPeripheral UUID 变化），
+    //    重连时设备仍在录同一 fileId（含 05.00 不发 1A/0A 靠宽限计时推进）：自动停录、核对并删除
+    let beanClean = Recorder(store: tempStore("orphan-clean"))
+    var wClean: [Data] = []
+    beanClean.mockSend = { wClean.append($0) }
+    beanClean.orphanToRecover = OrphanedRecording(
+        deviceId: UUID(), fileId: 2000, allowCleanup: true, wasKeepLive: true, disconnectedAt: uptime())
+    try beanClean.mockNotification(response(1, 1, makeInfo(recording: true)))
+    expect(wClean.count == 1 && wClean[0][5] == 0x2e && wClean[0][6] == 0x01, "有孤儿凭证时允许先握手核对归属")
+    try finishSessionHandshake(beanClean, writes: wClean)
+    expect(wClean.last == BeanCommand.list(0).data, "握手后查询目录核对未收尾 fileId")
+    try beanClean.mockNotification(libraryPacket([existingMeeting, Clip(id: 2000, end: 0, ms: 30_000)]))
+    expect(wClean.last == BeanCommand.pause.data && beanClean.isRecoveringOrphan, "匹配唯一未收尾孤儿 fileId 后发送暂停")
+    try beanClean.mockNotification(response(0x18, 0x82, [2, 155]))
+    expect(wClean.last == BeanCommand.close.data, "收到暂停回执后发送关闭收尾")
+    try beanClean.mockNotification(response(0x18, 0x82, [0, 155]))
+    // 不发 1A/0A，推进时钟超过 0.6s 宽限期自动进入 01/01 复核
+    beanClean.tick(uptime() + 1.0)
+    expect(wClean.last == BeanCommand.info.data, "无 1A/0A 时宽限期后自动发 01/01 确认停录")
+    try beanClean.mockNotification(response(1, 1, makeInfo(recording: false)))
+    expect(wClean.last == BeanCommand.list(0).data, "确认停录后读取目录确认收尾")
+    try beanClean.mockNotification(libraryPacket([existingMeeting, Clip(id: 2000, end: 2030, ms: 30_000)]))
+    expect(wClean.last == BeanCommand.delete(2000).data, "核对其他会议录音未变后删除孤儿文件")
+    try beanClean.mockNotification(response(0x1a, 0x10, [1]))
+    expect(wClean.last == BeanCommand.list(0).data, "删除后回读目录确认")
+    try beanClean.mockNotification(libraryPacket([existingMeeting]))
+    expect(
+        beanClean.ready && !beanClean.isRecoveringOrphan
+            && beanClean.recoveredOrphanResult == .cleaned(2000)
+            && beanClean.deviceClips == [existingMeeting],
+        "孤儿录音已安全停止、清理并保留原有会议录音")
+
+    // 4. 有孤儿记录但 allowCleanup=false + 收到 1A/0A 立刻推进：只停录不删除
+    let beanKeep = Recorder(store: tempStore("orphan-keep"))
+    var wKeep: [Data] = []
+    beanKeep.mockSend = { wKeep.append($0) }
+    beanKeep.orphanToRecover = OrphanedRecording(
+        deviceId: nil, fileId: 2001, allowCleanup: false, wasKeepLive: true, disconnectedAt: uptime())
+    try beanKeep.mockNotification(response(1, 1, makeInfo(recording: true)))
+    try finishSessionHandshake(beanKeep, writes: wKeep)
+    try beanKeep.mockNotification(libraryPacket([existingMeeting, Clip(id: 2001, end: 0, ms: 12_000)]))
+    expect(wKeep.last == BeanCommand.pause.data, "允许停止孤儿录音")
+    try beanKeep.mockNotification(response(0x18, 0x82, [2, 155]))
+    try beanKeep.mockNotification(response(0x18, 0x82, [0, 155]))
+    try beanKeep.mockNotification(response(0x1a, 0x0a, [0, 0, 0, 0, 0] + little(2001)))
+    expect(wKeep.last == BeanCommand.info.data, "收到 1A/0A 后立即推进 01/01 复核")
+    try beanKeep.mockNotification(response(1, 1, makeInfo(recording: false)))
+    try beanKeep.mockNotification(libraryPacket([existingMeeting, Clip(id: 2001, end: 2013, ms: 12_000)]))
+    expect(
+        beanKeep.ready && beanKeep.recoveredOrphanResult == .stoppedKept(2001)
+            && !wKeep.contains(BeanCommand.delete(2001).data)
+            && beanKeep.deviceClips.count == 2,
+        "关闭自动清理时仅停录不删除，并正常进入就绪态")
+
+    // 5. 有孤儿记录（fileId=2000），但用户离开期间手动开了新会议录音（fileId=3000）：必须拒绝停录与删除
+    let beanWrongFile = Recorder(store: tempStore("orphan-mismatch"))
+    var wWrong: [Data] = []
+    var lossReason2: RecorderLossReason?
+    beanWrongFile.mockSend = { wWrong.append($0) }
+    beanWrongFile.onLoss = { _, r in lossReason2 = r }
+    beanWrongFile.orphanToRecover = OrphanedRecording(
+        deviceId: nil, fileId: 2000, allowCleanup: true, wasKeepLive: true, disconnectedAt: uptime())
+    try beanWrongFile.mockNotification(response(1, 1, makeInfo(recording: true)))
+    try finishSessionHandshake(beanWrongFile, writes: wWrong)
+    try beanWrongFile.mockNotification(libraryPacket([existingMeeting, Clip(id: 3000, end: 0, ms: 40_000)]))
+    expect(
+        lossReason2 == .externalRecording && !beanWrongFile.ready
+            && !wWrong.contains(BeanCommand.pause.data) && !wWrong.contains(BeanCommand.delete(2000).data),
+        "正在录的 fileId 与孤儿凭证不一致时绝不干预会议录音")
+
+    // 6. 孤儿录音在离开期间已被设备自行收尾（b[50]==0，目录中 end>=id）：重连后自动删除并回读确认
+    let beanEnded = Recorder(store: tempStore("orphan-ended"))
+    var wEnded: [Data] = []
+    beanEnded.mockSend = { wEnded.append($0) }
+    beanEnded.orphanToRecover = OrphanedRecording(
+        deviceId: nil, fileId: 2002, allowCleanup: true, wasKeepLive: true, disconnectedAt: uptime())
+    try beanEnded.mockNotification(response(1, 1, makeInfo(recording: false)))
+    try finishSessionHandshake(beanEnded, writes: wEnded)
+    try beanEnded.mockNotification(libraryPacket([existingMeeting, Clip(id: 2002, end: 2020, ms: 18_000)]))
+    expect(wEnded.last == BeanCommand.delete(2002).data, "自行收尾的孤儿文件重连后自动删除")
+    try beanEnded.mockNotification(response(0x1a, 0x10, [1]))
+    try beanEnded.mockNotification(libraryPacket([existingMeeting]))
+    expect(
+        beanEnded.ready && beanEnded.recoveredOrphanResult == .alreadyEnded(2002, deleted: true)
+            && beanEnded.deviceClips == [existingMeeting],
+        "自行收尾的孤儿文件删除回读通过并恢复就绪")
+
+    print("通过    断连自动重连策略、孤儿热待命精准停录清理、自行收尾清理与真实会议录音防误触保护")
+}
+
 checkTrigger()
 checkSession()
 checkInterruption()
@@ -991,6 +1129,7 @@ do {
     try integration()
     try checkFirmware0500AndExport()
     try checkV04Optimizations()
+    try checkOrphanRecoveryAndReconnect()
 } catch {
     print("模拟失败    \(error)")
     exit(1)

@@ -1,11 +1,21 @@
 import CoreBluetooth
 import Foundation
+import os
 
 struct ExportedClip {
     let clip: Clip
     let oggData: Data
     let frameCount: Int
     let highlightOffsetsMs: [UInt32]
+}
+
+enum RecorderLossReason: Equatable {
+    case bluetoothDropped
+    case scanTimeout
+    case connectFailed
+    case externalRecording
+    case bluetoothUnavailable
+    case protocolError
 }
 
 // 只有用户选了设备才连接。预连接只查状态、协商会话并（在已绑定时）鉴权和核对目录，不启动录音。
@@ -68,11 +78,43 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 
+    private final class OrphanRecoveryTask {
+        enum Stage {
+            case pausing
+            case closing
+            case postInfo
+            case postList
+            case deleting
+            case verifying
+        }
+        let orphan: OrphanedRecording
+        let otherClipIds: Set<UInt32>
+        let startedFromRecording: Bool
+        var stage: Stage
+        var ackClose = false
+        var closeGraceUntil: Instant = .infinity
+        init(
+            orphan: OrphanedRecording,
+            otherClipIds: Set<UInt32>,
+            startedFromRecording: Bool,
+            stage: Stage
+        ) {
+            self.orphan = orphan
+            self.otherClipIds = otherClipIds
+            self.startedFromRecording = startedFromRecording
+            self.stage = stage
+        }
+    }
+
+    private static let log = Logger(subsystem: "io.github.mas-works.beanmic", category: "recorder")
     private let store: BindingStore
     private var manager: CBCentralManager?
     var known: UUID?
     var autoConnectSingle = false
     var suppressDisconnectForWifi = false
+    var orphanToRecover: OrphanedRecording?
+    private(set) var recoveredOrphanResult: OrphanRecoveryResult?
+    private(set) var lastConnectedDeviceID: UUID?
     var currentSessionKey: Data? { keys.key }
     var gaps: Int { audio?.gaps ?? 0 }
     private var selected: CBPeripheral?
@@ -85,6 +127,8 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var exportTask: ExportTask?
     private var deleteTask: DeleteTask?
     private var wifiOpenTask: WifiOpenTask?
+    private var recoveryTask: OrphanRecoveryTask?
+    private var sawRecordingOnConnect = false
     private var autoConnectAt: Instant = .infinity
 
     private(set) var candidates: [UUID: CBPeripheral] = [:]
@@ -107,6 +151,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     var hasSavedBinding: Bool { store.load() != nil }
     var savedDeviceID: UUID? { store.load()?.deviceId.flatMap(UUID.init(uuidString:)) }
     var isExporting: Bool { exportTask != nil || deleteTask != nil || wifiOpenTask != nil }
+    var isRecoveringOrphan: Bool { recoveryTask != nil }
     private var hasCleanSnapshot = false
     var knownCleanLibrary: Library? {
         guard ready, authState == .authenticated, hasCleanSnapshot,
@@ -126,6 +171,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     var note: (String) -> Void = { _ in }
     var lost: (String) -> Void = { _ in }
+    var onLoss: ((String, RecorderLossReason) -> Void)?
     var unbound: (String) -> Void = { _ in }
     var pcm: ([Int16]) -> Void = { _ in }
 
@@ -142,6 +188,10 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     func tick(_ now: Instant) {
+        if let task = recoveryTask, task.stage == .closing, task.ackClose, now >= task.closeGraceUntil {
+            task.closeGraceUntil = .infinity
+            beginRecoveryPostInfo(task, now: now)
+        }
         if selected == nil && now >= autoConnectAt {
             autoConnectAt = .infinity
             if autoConnectSingle, candidates.count == 1, let id = candidates.keys.first {
@@ -155,6 +205,8 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                 bindAttempt = nil
                 authState = .needsBind(0xFF)
                 note("等待按键确认超时，请在菜单重试「绑定到本机 Mac」")
+            } else if recoveryTask != nil {
+                fail("自动停止断连前残留录音超时，请检查录音豆", reason: .protocolError)
             } else if let task = wifiOpenTask {
                 wifiOpenTask = nil
                 task.completion(.failure(BeanError.device))
@@ -169,12 +221,12 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                 manager?.stopScan()
                 note("请在菜单选择录音豆")
             } else {
-                fail("连接超时，请检查距离或手机蓝牙占用")
+                fail("连接超时，请检查距离或手机蓝牙占用", reason: .scanTimeout)
             }
         }
         job?.tick(now)
         if ready && !stopped && job == nil && exportTask == nil && deleteTask == nil
-            && wifiOpenTask == nil && !checkingDirectory && !suppressDisconnectForWifi
+            && wifiOpenTask == nil && recoveryTask == nil && !checkingDirectory && !suppressDisconnectForWifi
             && (now - lastBatteryPoll >= Self.batteryPollInterval)
         {
             lastBatteryPoll = now
@@ -185,7 +237,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     // 空闲时按需触发一次轻量 01/03 电量查询（例如展开菜单栏时），避免干扰录音或导出任务。
     func refreshBatteryIfIdle(now: Instant = uptime(), minInterval: TimeInterval = 30) {
         guard ready && !stopped && job == nil && exportTask == nil && deleteTask == nil
-            && wifiOpenTask == nil && !checkingDirectory && !suppressDisconnectForWifi
+            && wifiOpenTask == nil && recoveryTask == nil && !checkingDirectory && !suppressDisconnectForWifi
             && (now - lastBatteryPoll >= minInterval)
         else { return }
         lastBatteryPoll = now
@@ -231,8 +283,8 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             central.scanForPeripherals(
                 withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
         case .unknown: break
-        case .unauthorized: fail("需要蓝牙权限，请到系统设置中允许后重试")
-        default: fail("蓝牙不可用，已停止连接")
+        case .unauthorized: fail("需要蓝牙权限，请到系统设置中允许后重试", reason: .bluetoothUnavailable)
+        default: fail("蓝牙不可用，已停止连接", reason: .bluetoothUnavailable)
         }
     }
 
@@ -269,6 +321,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         manager?.stopScan()
         candidates = [:]
         selected = p
+        lastConnectedDeviceID = id
         p.delegate = self
         expired = uptime() + 15
         note("正在连接录音豆…")
@@ -279,7 +332,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         if selected === p { p.discoverServices([Self.service]) }
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
-        if selected === p { fail("连接失败，请确认手机已释放蓝牙") }
+        if selected === p { fail("连接失败，请确认手机已释放蓝牙", reason: .connectFailed) }
     }
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         guard selected === p else { return }
@@ -289,7 +342,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             out = nil
             return
         }
-        fail("蓝牙断开")
+        fail("蓝牙断开", reason: .bluetoothDropped)
     }
 
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
@@ -323,13 +376,13 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         write(BeanCommand.info.data)
     }
     func peripheral(_ p: CBPeripheral, didWriteValueFor c: CBCharacteristic, error: Error?) {
-        if selected === p && error != nil { fail("蓝牙写入失败") }
+        if selected === p && error != nil { fail("蓝牙写入失败", reason: .bluetoothDropped) }
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
         guard selected === p, c.uuid == Self.reader else { return }
         guard error == nil, let value = c.value else {
-            fail("读取通知失败")
+            fail("读取通知失败", reason: .bluetoothDropped)
             return
         }
         for packet in assembler.feed(value) where !stopped {
@@ -371,7 +424,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         guard !stopped, let p = selected, let out, p.state == .connected,
             bytes.count <= p.maximumWriteValueLength(for: .withResponse)
         else {
-            fail("蓝牙写入不可用")
+            fail("蓝牙写入不可用", reason: .bluetoothDropped)
             return
         }
         p.writeValue(bytes, for: out, type: .withResponse)
@@ -485,6 +538,41 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         audio = nil
     }
 
+    private func beginRecoveryPostInfo(_ task: OrphanRecoveryTask, now: Instant) {
+        task.stage = .postInfo
+        expired = now + 5
+        Self.log.info("orphan recovery -> postInfo fileId=\(task.orphan.fileId, privacy: .public)")
+        note("正在确认残留录音已停止…")
+        write(BeanCommand.info.data)
+    }
+
+    private func finishOrphanRecovery(
+        result: OrphanRecoveryResult, rows: [Clip], cleanSnapshot: Bool, now: Instant
+    ) {
+        Self.log.info("orphan recovery done cleanSnapshot=\(cleanSnapshot, privacy: .public) clips=\(rows.count, privacy: .public)")
+        recoveryTask = nil
+        sawRecordingOnConnect = false
+        orphanToRecover = nil
+        recoveredOrphanResult = result
+        deviceClips = rows.sorted(by: { $0.id > $1.id })
+        hasCleanSnapshot = cleanSnapshot
+        ready = true
+        expired = .infinity
+        let authLabel = authState == .authenticated ? "已鉴权 · " : ""
+        let recoveryLabel: String
+        switch result {
+        case .cleaned:
+            recoveryLabel = "已自动停止并清理断连前残留录音"
+        case .stoppedKept:
+            recoveryLabel = "已自动停止断连前残留录音（已保留）"
+        case .alreadyEnded(_, deleted: true):
+            recoveryLabel = "已自动清理断连前残留录音"
+        case .alreadyEnded(_, deleted: false):
+            recoveryLabel = "断连前残留录音未删除，请核对目录"
+        }
+        note("\(recoveryLabel) · \(firmware) · \(authLabel)\(deviceClips.count) 条录音")
+    }
+
     private func beginDirectoryCheck(now: Instant, statusMessage: String) {
         checkingDirectory = true
         directoryPage = 0
@@ -510,14 +598,31 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             firmware = String(decoding: b[3..<8], as: UTF8.self).trimmingCharacters(in: .controlCharacters)
             coinCharging = b[2] != 0
             applyBattery(coinLevel: b[1], boxLevel: b.count > 38 ? b[38] : nil, now: now)
+            if let task = recoveryTask, task.stage == .postInfo {
+                guard b[50] == 0 else {
+                    fail("未能自动停止断连前残留录音，请检查录音豆", reason: .protocolError)
+                    return
+                }
+                task.stage = .postList
+                beginDirectoryCheck(now: now, statusMessage: "残留录音已停止，正在核对目录…")
+                return
+            }
             if ready {
                 job?.info(isRecording: b[50] == 1, now: now)
                 return
             }
             guard !sentKey else { return }
-            guard b[50] == 0 else {
-                fail("设备在录音，已退出，未接管")
-                return
+            if b[50] == 1 {
+                // D3200 使用 BLE 随机 MAC 地址（RPA），断连重连后 macOS 分配的 CBPeripheral UUID 会轮换，
+                // 因此不按 UUID 拒连，改为继续走 0B/8B 密码学鉴权 + 1B/0E 精确 fileId 匹配来确认归属。
+                guard let orphan = orphanToRecover else {
+                    Self.log.info("01/01 recording=1 with no orphan -> reject")
+                    fail("设备在录音，已退出，未接管", reason: .externalRecording)
+                    return
+                }
+                Self.log.info("01/01 recording=1 with orphan fileId=\(orphan.fileId, privacy: .public) -> continue handshake")
+                sawRecordingOnConnect = true
+                note("检测到设备仍在录音，正在鉴权核对是否为断连前会话…")
             }
             sentKey = true
             authState = .sessionHandshake
@@ -660,10 +765,107 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                     }
                     return
                 }
-                guard directoryRows.allSatisfy({ $0.end >= $0.id }) else {
-                    fail("有尚未结束的录音，已停止")
+                if let task = recoveryTask {
+                    switch task.stage {
+                    case .postList:
+                        guard directoryRows.allSatisfy({ $0.end >= $0.id }) else {
+                            fail("残留录音尚未收尾，请检查录音豆", reason: .protocolError)
+                            return
+                        }
+                        let actualIds = Set(directoryRows.map(\.id))
+                        let nonOrphanIds = actualIds.subtracting([task.orphan.fileId])
+                        if task.orphan.allowCleanup, actualIds.contains(task.orphan.fileId),
+                            nonOrphanIds == task.otherClipIds
+                        {
+                            task.stage = .deleting
+                            expired = now + 10
+                            note("已停止断连前残留录音，正在自动清理…")
+                            write(BeanCommand.delete(task.orphan.fileId).data)
+                            return
+                        }
+                        if !actualIds.contains(task.orphan.fileId), actualIds == task.otherClipIds {
+                            finishOrphanRecovery(
+                                result: .cleaned(task.orphan.fileId), rows: directoryRows,
+                                cleanSnapshot: true, now: now)
+                            return
+                        }
+                        finishOrphanRecovery(
+                            result: .stoppedKept(task.orphan.fileId), rows: directoryRows,
+                            cleanSnapshot: true, now: now)
+                        return
+                    case .verifying:
+                        let actualIds = Set(directoryRows.map(\.id))
+                        if actualIds == task.otherClipIds {
+                            let res: OrphanRecoveryResult =
+                                task.startedFromRecording
+                                ? .cleaned(task.orphan.fileId)
+                                : .alreadyEnded(task.orphan.fileId, deleted: true)
+                            finishOrphanRecovery(
+                                result: res, rows: directoryRows, cleanSnapshot: true, now: now)
+                        } else {
+                            let res: OrphanRecoveryResult =
+                                task.startedFromRecording
+                                ? .stoppedKept(task.orphan.fileId)
+                                : .alreadyEnded(task.orphan.fileId, deleted: false)
+                            finishOrphanRecovery(
+                                result: res, rows: directoryRows, cleanSnapshot: false, now: now)
+                        }
+                        return
+                    default:
+                        return
+                    }
+                }
+                let openRows = directoryRows.filter { $0.end == 0 }
+                if sawRecordingOnConnect {
+                    guard let orphan = orphanToRecover,
+                        openRows.count == 1, openRows[0].id == orphan.fileId
+                    else {
+                        let openIds = openRows.map { String($0.id) }.joined(separator: ",")
+                        Self.log.info("orphan mismatch on connect: expected=\(self.orphanToRecover?.fileId ?? 0, privacy: .public) open=[\(openIds, privacy: .public)] total=\(self.directoryRows.count, privacy: .public)")
+                        fail("设备正在录其他录音，已退出，未接管", reason: .externalRecording)
+                        return
+                    }
+                    Self.log.info("orphan matched on connect fileId=\(orphan.fileId, privacy: .public) -> pause")
+                    let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
+                    recoveryTask = OrphanRecoveryTask(
+                        orphan: orphan, otherClipIds: otherIds, startedFromRecording: true, stage: .pausing)
+                    expired = now + 5
+                    note("已确认是断连前残留录音，正在自动停止…")
+                    write(BeanCommand.pause.data)
                     return
                 }
+                if !openRows.isEmpty {
+                    if let orphan = orphanToRecover,
+                        openRows.count == 1, openRows[0].id == orphan.fileId
+                    {
+                        Self.log.info("orphan matched open row fileId=\(orphan.fileId, privacy: .public) -> pause")
+                        let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
+                        ready = false
+                        recoveryTask = OrphanRecoveryTask(
+                            orphan: orphan, otherClipIds: otherIds, startedFromRecording: true,
+                            stage: .pausing)
+                        expired = now + 5
+                        note("发现断连前未收尾录音，正在自动停止…")
+                        write(BeanCommand.pause.data)
+                        return
+                    }
+                    fail("有尚未结束的录音，已停止", reason: .externalRecording)
+                    return
+                }
+                if let orphan = orphanToRecover,
+                    orphan.allowCleanup, directoryRows.contains(where: { $0.id == orphan.fileId })
+                {
+                    Self.log.info("orphan already ended fileId=\(orphan.fileId, privacy: .public) -> delete")
+                    let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
+                    ready = false
+                    recoveryTask = OrphanRecoveryTask(
+                        orphan: orphan, otherClipIds: otherIds, startedFromRecording: false, stage: .deleting)
+                    expired = now + 10
+                    note("发现断连前残留录音，正在自动清理…")
+                    write(BeanCommand.delete(orphan.fileId).data)
+                    return
+                }
+                orphanToRecover = nil
                 deviceClips = directoryRows.sorted(by: { $0.id > $1.id })
                 hasCleanSnapshot = true
                 ready = true
@@ -677,6 +879,24 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         case (0x18, 0x82):
             guard let control = b.first else { throw BeanError.packet }
             FieldCheck.report("控制回执  \(control)")
+            if let task = recoveryTask {
+                Self.log.info("orphan recovery 18/82 control=\(control, privacy: .public)")
+                switch (task.stage, control) {
+                case (.pausing, 2):
+                    task.stage = .closing
+                    expired = now + 5
+                    write(BeanCommand.close.data)
+                case (.pausing, 0):
+                    beginRecoveryPostInfo(task, now: now)
+                case (.closing, 0):
+                    task.ackClose = true
+                    task.closeGraceUntil = now + 0.6
+                    expired = now + 5
+                default:
+                    break
+                }
+                return
+            }
             job?.control(control, now: now)
 
         case (0x1a, 5), (0x1b, 5):
@@ -692,7 +912,11 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
         case (0x1a, 6), (0x1b, 6):
             guard b.count >= 4 else { throw BeanError.packet }
-            if let job { job.newFile(frame.number(0), now: now) } else { fail("录音豆上已开始其他录音，未接管") }
+            if let job {
+                job.newFile(frame.number(0), now: now)
+            } else {
+                fail("录音豆上已开始其他录音，未接管", reason: .externalRecording)
+            }
 
         case (0x1a, 7), (0x1b, 7):
             if let job, job.stage == .starting, let id = job.file, let key = keys.key {
@@ -723,7 +947,10 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             }
 
         case (0x1a, 0x0a), (0x1b, 0x0a):
-            if let job {
+            if let task = recoveryTask, task.stage == .closing, task.ackClose {
+                task.closeGraceUntil = .infinity
+                beginRecoveryPostInfo(task, now: now)
+            } else if let job {
                 if b.count >= 9 { job.closed(frame.number(5), now: now) }
             } else if let task = exportTask, let offline = task.audio,
                 b.count >= 9, frame.number(5) == task.clip.id
@@ -741,7 +968,10 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             }
 
         case (0x1a, 0x10), (0x1b, 0x10):
-            if let job {
+            if let task = recoveryTask, task.stage == .deleting {
+                task.stage = .verifying
+                beginDirectoryCheck(now: now, statusMessage: "正在回读目录确认残留清理…")
+            } else if let job {
                 job.deleted(now)
             } else if let task = deleteTask, !task.verifying {
                 if let nextClip = task.remaining.first {
@@ -760,7 +990,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 
-    private func fail(_ message: String) {
+    private func fail(_ message: String, reason: RecorderLossReason = .protocolError) {
         guard !stopped else { return }
         let risk = job?.started != nil
         FieldCheck.report(risk ? "本次已向设备请求开始" : "本次未向设备请求开始")
@@ -771,7 +1001,12 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         pendingExport?.completion(.failure(BeanError.device))
         pendingDelete?.completion(.failure(BeanError.device))
         pendingWifi?.completion(.failure(BeanError.device))
-        lost(risk ? message + "，请检查是否仍在录音，暂勿回连飞书" : message)
+        let finalMessage = risk ? message + "，请检查是否仍在录音，暂勿回连飞书" : message
+        if let onLoss {
+            onLoss(finalMessage, reason)
+        } else {
+            lost(finalMessage)
+        }
     }
 
     func disconnect() {
@@ -785,6 +1020,8 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         exportTask = nil
         deleteTask = nil
         wifiOpenTask = nil
+        recoveryTask = nil
+        sawRecordingOnConnect = false
         checkingDirectory = false
         hasCleanSnapshot = false
         releaseJob()
