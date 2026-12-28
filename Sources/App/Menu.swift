@@ -55,7 +55,6 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let disconnectedAt: Instant
         let retryStartedAt: Instant
         let restoreArmed: Bool
-        let restoreKeepLive: Bool
         let reasonLabel: String
     }
 
@@ -837,14 +836,8 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         self.shutdown()
                         return
                     }
-                    let shouldRestoreKeepLive =
-                        reconnectCtx.map {
-                            ReconnectPolicy.shouldRestoreKeepLive(
-                                wasKeepLive: $0.restoreKeepLive,
-                                disconnectedFor: max(0, uptime() - $0.disconnectedAt),
-                                idleMinutes: self.prefs.keepLiveIdleMinutes
-                            )
-                        } ?? false
+                    // 自动重连 / 休眠唤醒后仅恢复「按需待命」，不主动向硬件发 18/82 [1] 盲目开录：
+                    // 既可防止携电脑去会议室开盖蹭到弱信号时隔空点亮桌上录音豆，回工位后说第一句也会按设置自动切回极速热待命。
                     if self.guided, bean.firmware == "05.00" {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                             self?.armStandby(interactive: false)
@@ -854,15 +847,6 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     {
                         self.pendingRestoreArmedAfterReconnect = false
                         self.armStandby(interactive: false)
-                        if shouldRestoreKeepLive && self.armed && !self.keepLive {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak bean] in
-                                guard let self, let bean, self.link === bean, bean.ready,
-                                    self.armed, !self.keepLive, self.job == nil,
-                                    !self.closing, !self.quitting
-                                else { return }
-                                self.startKeepLive()
-                            }
-                        }
                     } else {
                         self.syncVirtualMicVisibility()
                     }
@@ -2130,7 +2114,6 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 disconnectedAt: now,
                 retryStartedAt: now,
                 restoreArmed: armed || (recentDrop?.wasArmed ?? false) || prefs.autoArmOnConnect,
-                restoreKeepLive: keepLive || (recentDrop?.wasKeepLive ?? false),
                 reasonLabel: "蓝牙断开"
             )
             recentProblemDrop = nil
@@ -2249,7 +2232,6 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     disconnectedAt: now,
                     retryStartedAt: now,
                     restoreArmed: armed || prefs.autoArmOnConnect,
-                    restoreKeepLive: keepLive,
                     reasonLabel: "系统休眠"
                 )
             }
@@ -2269,7 +2251,6 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             disconnectedAt: snap.disconnectedAt,
             retryStartedAt: uptime(),
             restoreArmed: snap.restoreArmed,
-            restoreKeepLive: snap.restoreKeepLive,
             reasonLabel: snap.reasonLabel
         )
         display("系统已唤醒，即将自动重连录音豆…")

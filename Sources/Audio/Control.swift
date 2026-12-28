@@ -75,7 +75,8 @@ enum OrphanRecoveryResult: Equatable {
     case alreadyEnded(UInt32, deleted: Bool)
 }
 
-// 意外断连 / 锁屏唤醒后的自动重连退避与模式恢复策略。
+// 意外断连 / 锁屏唤醒后的自动重连退避策略。
+// 重连或唤醒后仅恢复「按需待命」（不自动发 18/82 [1] 盲目开录），避免携电脑离座开盖蹭到边缘蓝牙信号时隔空点亮桌上录音豆。
 struct ReconnectPolicy {
     static let maxWindow: TimeInterval = 2 * 3600
     static let orphanMaxAge: TimeInterval = 12 * 3600
@@ -86,16 +87,6 @@ struct ReconnectPolicy {
         if elapsed < 300 { return 10.0 }
         if elapsed < 1800 { return 25.0 }
         return 60.0
-    }
-
-    static func shouldRestoreKeepLive(
-        wasKeepLive: Bool,
-        disconnectedFor: TimeInterval,
-        idleMinutes: Int
-    ) -> Bool {
-        guard wasKeepLive else { return false }
-        if idleMinutes <= 0 { return true }
-        return disconnectedFor < TimeInterval(idleMinutes * 60)
     }
 }
 

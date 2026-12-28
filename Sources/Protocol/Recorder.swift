@@ -541,7 +541,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func beginRecoveryPostInfo(_ task: OrphanRecoveryTask, now: Instant) {
         task.stage = .postInfo
         expired = now + 5
-        Self.log.info("orphan recovery -> postInfo fileId=\(task.orphan.fileId, privacy: .public)")
+        Self.log.notice("orphan recovery -> postInfo fileId=\(task.orphan.fileId, privacy: .public)")
         note("正在确认残留录音已停止…")
         write(BeanCommand.info.data)
     }
@@ -549,7 +549,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func finishOrphanRecovery(
         result: OrphanRecoveryResult, rows: [Clip], cleanSnapshot: Bool, now: Instant
     ) {
-        Self.log.info("orphan recovery done cleanSnapshot=\(cleanSnapshot, privacy: .public) clips=\(rows.count, privacy: .public)")
+        Self.log.notice("orphan recovery done cleanSnapshot=\(cleanSnapshot, privacy: .public) clips=\(rows.count, privacy: .public)")
         recoveryTask = nil
         sawRecordingOnConnect = false
         orphanToRecover = nil
@@ -614,13 +614,13 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             guard !sentKey else { return }
             if b[50] == 1 {
                 // D3200 使用 BLE 随机 MAC 地址（RPA），断连重连后 macOS 分配的 CBPeripheral UUID 会轮换，
-                // 因此不按 UUID 拒连，改为继续走 0B/8B 密码学鉴权 + 1B/0E 精确 fileId 匹配来确认归属。
+                // 因此不按 UUID 拒连，改为继续走 0B/8B 密码学鉴权 + 1B/0E 目录核对来确认归属。
                 guard let orphan = orphanToRecover else {
-                    Self.log.info("01/01 recording=1 with no orphan -> reject")
+                    Self.log.notice("01/01 recording=1 with no orphan -> reject")
                     fail("设备在录音，已退出，未接管", reason: .externalRecording)
                     return
                 }
-                Self.log.info("01/01 recording=1 with orphan fileId=\(orphan.fileId, privacy: .public) -> continue handshake")
+                Self.log.notice("01/01 recording=1 with orphan fileId=\(orphan.fileId, privacy: .public) -> continue handshake")
                 sawRecordingOnConnect = true
                 note("检测到设备仍在录音，正在鉴权核对是否为断连前会话…")
             }
@@ -817,15 +817,27 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                 }
                 let openRows = directoryRows.filter { $0.end == 0 }
                 if sawRecordingOnConnect {
-                    guard let orphan = orphanToRecover,
-                        openRows.count == 1, openRows[0].id == orphan.fileId
-                    else {
-                        let openIds = openRows.map { String($0.id) }.joined(separator: ",")
-                        Self.log.info("orphan mismatch on connect: expected=\(self.orphanToRecover?.fileId ?? 0, privacy: .public) open=[\(openIds, privacy: .public)] total=\(self.directoryRows.count, privacy: .public)")
+                    guard let orphan = orphanToRecover else {
+                        Self.log.notice("sawRecordingOnConnect without orphan -> reject")
                         fail("设备正在录其他录音，已退出，未接管", reason: .externalRecording)
                         return
                     }
-                    Self.log.info("orphan matched on connect fileId=\(orphan.fileId, privacy: .public) -> pause")
+                    // 05.00 固件在录音尚未 close 前，1B/0E 目录存在两种形态：
+                    // (a) 列出该正在录制的文件（openRows == [orphan.fileId]）；
+                    // (b) 尚未把未关档录音刷入目录索引（openRows 为空，且目录中没有任何 id >= orphan.fileId 的已收尾/更新录音）。
+                    // 若出现其他未收尾 id，或目录中已出现 id >= orphan.fileId（说明原孤儿已结束且用户可能新开了会议），
+                    // 一律按外部会议录音拒绝接管；停录后仍会在 postList 严格核对 actualIds.contains(orphan.fileId) 才允许删除。
+                    let matchedOpenRow = (openRows.count == 1 && openRows[0].id == orphan.fileId)
+                    let matchedUnindexedRecording =
+                        openRows.isEmpty && !directoryRows.contains(where: { $0.id >= orphan.fileId })
+                    guard matchedOpenRow || matchedUnindexedRecording else {
+                        let openIds = openRows.map { String($0.id) }.joined(separator: ",")
+                        let maxId = directoryRows.map(\.id).max() ?? 0
+                        Self.log.notice("orphan mismatch on connect: expected=\(orphan.fileId, privacy: .public) open=[\(openIds, privacy: .public)] maxId=\(maxId, privacy: .public) total=\(self.directoryRows.count, privacy: .public)")
+                        fail("设备正在录其他录音，已退出，未接管", reason: .externalRecording)
+                        return
+                    }
+                    Self.log.notice("orphan matched on connect fileId=\(orphan.fileId, privacy: .public) openRow=\(matchedOpenRow, privacy: .public) total=\(self.directoryRows.count, privacy: .public) -> pause")
                     let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
                     recoveryTask = OrphanRecoveryTask(
                         orphan: orphan, otherClipIds: otherIds, startedFromRecording: true, stage: .pausing)
@@ -838,7 +850,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                     if let orphan = orphanToRecover,
                         openRows.count == 1, openRows[0].id == orphan.fileId
                     {
-                        Self.log.info("orphan matched open row fileId=\(orphan.fileId, privacy: .public) -> pause")
+                        Self.log.notice("orphan matched open row fileId=\(orphan.fileId, privacy: .public) -> pause")
                         let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
                         ready = false
                         recoveryTask = OrphanRecoveryTask(
@@ -855,7 +867,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                 if let orphan = orphanToRecover,
                     orphan.allowCleanup, directoryRows.contains(where: { $0.id == orphan.fileId })
                 {
-                    Self.log.info("orphan already ended fileId=\(orphan.fileId, privacy: .public) -> delete")
+                    Self.log.notice("orphan already ended fileId=\(orphan.fileId, privacy: .public) -> delete")
                     let otherIds = Set(directoryRows.map(\.id)).subtracting([orphan.fileId])
                     ready = false
                     recoveryTask = OrphanRecoveryTask(
@@ -880,7 +892,7 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             guard let control = b.first else { throw BeanError.packet }
             FieldCheck.report("控制回执  \(control)")
             if let task = recoveryTask {
-                Self.log.info("orphan recovery 18/82 control=\(control, privacy: .public)")
+                Self.log.notice("orphan recovery 18/82 control=\(control, privacy: .public)")
                 switch (task.stage, control) {
                 case (.pausing, 2):
                     task.stage = .closing

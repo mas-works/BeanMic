@@ -983,24 +983,12 @@ func checkV04Optimizations() throws {
 }
 
 func checkOrphanRecoveryAndReconnect() throws {
-    // 1. ReconnectPolicy 退避窗口与模式恢复策略
+    // 1. ReconnectPolicy 退避窗口策略
     expect(ReconnectPolicy.retryDelay(elapsed: 0) == 10.0, "断连前 5 分钟每 10 秒重试")
     expect(ReconnectPolicy.retryDelay(elapsed: 299) == 10.0, "断连 299 秒仍每 10 秒重试")
     expect(ReconnectPolicy.retryDelay(elapsed: 600) == 25.0, "断连 5~30 分钟每 25 秒重试")
     expect(ReconnectPolicy.retryDelay(elapsed: 2400) == 60.0, "断连 30 分钟~2 小时每 60 秒重试")
     expect(ReconnectPolicy.retryDelay(elapsed: 7200) == nil, "超过 2 小时自动停止后台重连")
-    expect(
-        ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 300, idleMinutes: 20),
-        "离开未超过极速空闲休眠时间时恢复极速热待命")
-    expect(
-        !ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 1500, idleMinutes: 20),
-        "离开超过极速空闲休眠时间时退回省电按需待命")
-    expect(
-        ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: true, disconnectedFor: 3600, idleMinutes: 0),
-        "常开热待命模式离开 1 小时仍恢复极速热待命")
-    expect(
-        !ReconnectPolicy.shouldRestoreKeepLive(wasKeepLive: false, disconnectedFor: 10, idleMinutes: 20),
-        "断连前未开极速模式时不擅自开启")
 
     func makeInfo(recording: Bool, fw: String = "05.00") -> [UInt8] {
         var b = [UInt8](repeating: 0, count: 65)
@@ -1117,7 +1105,79 @@ func checkOrphanRecoveryAndReconnect() throws {
             && beanEnded.deviceClips == [existingMeeting],
         "自行收尾的孤儿文件删除回读通过并恢复就绪")
 
-    print("通过    断连自动重连策略、孤儿热待命精准停录清理、自行收尾清理与真实会议录音防误触保护")
+    // 7. 05.00 实机形态：正在录音尚未 close 前，1B/0E 目录暂不包含该未关档文件（openRows 为空，且无 id >= orphan.fileId）
+    //    应正常触发 pause -> close -> 01/01 -> postList 核对确认为 orphan.fileId 后自动删除并恢复就绪
+    let beanUnindexed = Recorder(store: tempStore("orphan-unindexed"))
+    var wUnindexed: [Data] = []
+    beanUnindexed.mockSend = { wUnindexed.append($0) }
+    let orphanUnindexedId: UInt32 = 1_765_800_500
+    beanUnindexed.orphanToRecover = OrphanedRecording(
+        deviceId: UUID(), fileId: orphanUnindexedId, allowCleanup: true, wasKeepLive: true,
+        disconnectedAt: uptime())
+    try beanUnindexed.mockNotification(response(1, 1, makeInfo(recording: true)))
+    try finishSessionHandshake(beanUnindexed, writes: wUnindexed)
+    // 1B/0E 只返回历史已收尾会议，不含尚未关档的 orphanUnindexedId
+    try beanUnindexed.mockNotification(libraryPacket([existingMeeting]))
+    expect(wUnindexed.last == BeanCommand.pause.data && beanUnindexed.isRecoveringOrphan, "未入目录索引的孤儿录音也能触发自动停止")
+    try beanUnindexed.mockNotification(response(0x18, 0x82, [2, 155]))
+    expect(wUnindexed.last == BeanCommand.close.data, "未入索引孤儿录音发送关档收尾")
+    try beanUnindexed.mockNotification(response(0x18, 0x82, [0, 155]))
+    beanUnindexed.tick(uptime() + 1.0)
+    expect(wUnindexed.last == BeanCommand.info.data, "宽限后发 01/01 确认停录")
+    try beanUnindexed.mockNotification(response(1, 1, makeInfo(recording: false)))
+    try beanUnindexed.mockNotification(
+        libraryPacket([existingMeeting, Clip(id: orphanUnindexedId, end: orphanUnindexedId + 17, ms: 17_000)]))
+    expect(wUnindexed.last == BeanCommand.delete(orphanUnindexedId).data, "关档后目录出现精确匹配的孤儿文件才执行删除")
+    try beanUnindexed.mockNotification(response(0x1a, 0x10, [1]))
+    try beanUnindexed.mockNotification(libraryPacket([existingMeeting]))
+    expect(
+        beanUnindexed.ready && beanUnindexed.recoveredOrphanResult == .cleaned(orphanUnindexedId)
+            && beanUnindexed.deviceClips == [existingMeeting],
+        "05.00 未入索引孤儿录音安全停录清理并恢复就绪")
+
+    // 8. 防误杀：若原孤儿文件已收尾写入目录（id == orphan.fileId, end >= id）但设备仍在录音，说明用户又新开了会议录音，必须拒绝
+    let beanNewAfterOrphan = Recorder(store: tempStore("orphan-new-meeting"))
+    var wNewAfter: [Data] = []
+    var lossReason3: RecorderLossReason?
+    beanNewAfterOrphan.mockSend = { wNewAfter.append($0) }
+    beanNewAfterOrphan.onLoss = { _, r in lossReason3 = r }
+    beanNewAfterOrphan.orphanToRecover = OrphanedRecording(
+        deviceId: nil, fileId: orphanUnindexedId, allowCleanup: true, wasKeepLive: true,
+        disconnectedAt: uptime())
+    try beanNewAfterOrphan.mockNotification(response(1, 1, makeInfo(recording: true)))
+    try finishSessionHandshake(beanNewAfterOrphan, writes: wNewAfter)
+    try beanNewAfterOrphan.mockNotification(
+        libraryPacket([existingMeeting, Clip(id: orphanUnindexedId, end: orphanUnindexedId + 10, ms: 10_000)]))
+    expect(
+        lossReason3 == .externalRecording && !beanNewAfterOrphan.ready
+            && !wNewAfter.contains(BeanCommand.pause.data)
+            && !wNewAfter.contains(BeanCommand.delete(orphanUnindexedId).data),
+        "原孤儿已收尾但设备仍在录音时判定为新会议录音，绝不误停误删")
+
+    // 9. 双保险：若未入索引孤儿停录后落盘出的实际 fileId 与孤儿凭证不符，绝不删除该未知文件
+    let beanMismatchAfterClose = Recorder(store: tempStore("orphan-mismatch-close"))
+    var wMisClose: [Data] = []
+    beanMismatchAfterClose.mockSend = { wMisClose.append($0) }
+    beanMismatchAfterClose.orphanToRecover = OrphanedRecording(
+        deviceId: nil, fileId: orphanUnindexedId, allowCleanup: true, wasKeepLive: true,
+        disconnectedAt: uptime())
+    try beanMismatchAfterClose.mockNotification(response(1, 1, makeInfo(recording: true)))
+    try finishSessionHandshake(beanMismatchAfterClose, writes: wMisClose)
+    try beanMismatchAfterClose.mockNotification(libraryPacket([existingMeeting]))
+    try beanMismatchAfterClose.mockNotification(response(0x18, 0x82, [2, 155]))
+    try beanMismatchAfterClose.mockNotification(response(0x18, 0x82, [0, 155]))
+    beanMismatchAfterClose.tick(uptime() + 1.0)
+    try beanMismatchAfterClose.mockNotification(response(1, 1, makeInfo(recording: false)))
+    let unknownClip = Clip(id: orphanUnindexedId + 999, end: orphanUnindexedId + 1020, ms: 21_000)
+    try beanMismatchAfterClose.mockNotification(libraryPacket([existingMeeting, unknownClip]))
+    expect(
+        beanMismatchAfterClose.ready
+            && !wMisClose.contains(BeanCommand.delete(unknownClip.id).data)
+            && !wMisClose.contains(BeanCommand.delete(orphanUnindexedId).data)
+            && beanMismatchAfterClose.deviceClips.contains(unknownClip),
+        "停录后落盘 fileId 与孤儿凭证不一致时绝不删除未知文件")
+
+    print("通过    断连自动重连策略、孤儿热待命精准停录清理、05.00未入索引孤儿恢复与真实会议录音防误触保护")
 }
 
 checkTrigger()
