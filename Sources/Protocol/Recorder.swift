@@ -455,9 +455,12 @@ final class Recorder: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     func refreshLibrary() {
-        guard !stopped, ready, job == nil, exportTask == nil, deleteTask == nil, !checkingDirectory else {
+        guard !stopped, ready, job == nil, exportTask == nil, deleteTask == nil, recoveryTask == nil,
+            !checkingDirectory
+        else {
             return
         }
+        recoveredOrphanResult = nil
         beginDirectoryCheck(now: uptime(), statusMessage: "正在刷新设备录音列表…")
     }
 

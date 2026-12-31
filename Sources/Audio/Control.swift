@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 typealias Instant = TimeInterval
 func uptime() -> Instant { ProcessInfo.processInfo.systemUptime }
@@ -107,6 +108,7 @@ enum Finish: Equatable {
 
 // 单次会话。蓝牙、时钟、菜单都从外部传入，模拟测试走同一套状态转换。
 final class Dictation {
+    private static let log = Logger(subsystem: "io.github.mas-works.beanmic", category: "dictation")
     enum Stage: Equatable {
         case idle, preList, preInfo, starting, streaming, pausing, closing
         case postList, postInfo, removing, verifying, complete
@@ -242,7 +244,9 @@ final class Dictation {
                 return
             }
             let elapsed = max(0, stopTime - (started ?? stopTime))
-            let tolerance = max(3.0, elapsed * 0.03 + 3.0)
+            // 05.00 固件在 15~90 分钟长热待命期间，设备上报的 clip.ms 与 Mac systemUptime / (end-id) 可能存在数个百分点漂移；
+            // 归属安全性仍由「亲手起停 + 唯一新 fileId + 其余目录分毫不差 + 非录音态」多重硬条件保证。
+            let tolerance = max(5.0, elapsed * 0.12 + 5.0)
             let streamVerified = requestedStream ? (headerOK && receivedAudio) : stopRequested
             guard ackStart, ackClose, done, streamVerified,
                 let id = file, let start = started, let clip = after[id],
@@ -252,6 +256,16 @@ final class Dictation {
                 abs(Double(clip.end - id) - Double(clip.ms) / 1000) <= tolerance,
                 after.filter({ $0.key != id }) == before
             else {
+                let clipDesc: String
+                if let id = file, let clip = after[id] {
+                    clipDesc = "id=\(id) end=\(clip.end) endMinusId=\(clip.end >= id ? Int64(clip.end - id) : -1) ms=\(clip.ms)"
+                } else {
+                    clipDesc = "id=\(file ?? 0) missingInAfter"
+                }
+                let othersEqual = file.map { id in after.filter({ $0.key != id }) == before } ?? false
+                Self.log.notice(
+                    "cleanup verify failed: ackStart=\(self.ackStart, privacy: .public) ackClose=\(self.ackClose, privacy: .public) done=\(self.done, privacy: .public) streamOK=\(streamVerified, privacy: .public) elapsed=\(elapsed, privacy: .public) tol=\(tolerance, privacy: .public) \(clipDesc, privacy: .public) beforeCnt=\(self.before.count, privacy: .public) afterCnt=\(self.after.count, privacy: .public) othersEqual=\(othersEqual, privacy: .public)"
+                )
                 finish(.problem("无法证明文件仅属于本次听写，已保留"))
                 return
             }

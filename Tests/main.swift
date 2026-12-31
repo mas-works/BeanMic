@@ -666,7 +666,7 @@ func checkV04Optimizations() throws {
     fastDirty.info(isRecording: false, now: 105.5)
     expect(fastDirty.result != .cleaned && fastDirty.result != nil, "快速通道发现未知额外文件时拒绝删除")
 
-    // 4. 极速模式长会话（10 分钟 + 5 秒时钟漂移）依然能正常核对并清理
+    // 4. 极速模式长会话（10 分钟 + 5 秒时钟漂移，以及 15 分钟 + 6% 固件时长漂移）依然能正常核对并清理
     let longKeep = Dictation(cleanup: true, knownBefore: [:])
     longKeep.mayStart = { true }
     longKeep.begin(1000)
@@ -684,6 +684,24 @@ func checkV04Optimizations() throws {
     longKeep.deleted(1600.6)
     longKeep.files([], now: 1600.7)
     expect(longKeep.result == .cleaned, "极速模式长会话清理回读通过")
+
+    let driftKeep = Dictation(cleanup: true, knownBefore: [earlier.id: earlier])
+    driftKeep.mayStart = { true }
+    driftKeep.begin(2000)
+    driftKeep.control(1, now: 2000.1)
+    driftKeep.newFile(2000, now: 2000.2)
+    _ = driftKeep.acceptHeader(2000)
+    _ = driftKeep.frame(2000.3)
+    driftKeep.stop(2900)  // 15 分钟
+    driftKeep.control(2, now: 2900.1)
+    driftKeep.control(0, now: 2900.2)
+    driftKeep.closed(2000, now: 2900.3)
+    driftKeep.files([earlier, Clip(id: 2000, end: 2900, ms: 846_000)], now: 2900.4)  // 6% 漂移
+    driftKeep.info(isRecording: false, now: 2900.5)
+    expect(driftKeep.stage == .removing, "15 分钟长热待命 6% 时长漂移在其余铁证成立时允许安全清理")
+    driftKeep.deleted(2900.6)
+    driftKeep.files([earlier], now: 2900.7)
+    expect(driftKeep.result == .cleaned, "15 分钟长热待命清理回读通过")
 
     // 5. SampleQueue 可配置启动缓冲（极速 20ms vs 按需 40ms）
     let qFast = SampleQueue()

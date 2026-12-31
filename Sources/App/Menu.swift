@@ -65,6 +65,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isSystemSleeping = false
     private var pendingOrphan: OrphanedRecording?
     private var recentProblemDrop: (at: Instant, wasArmed: Bool, wasKeepLive: Bool)?
+    private var pendingRestoreArmedAfterInPlaceRecovery = false
 
     private var uploadingMinutes = false
     private var exportProgress: String?
@@ -137,6 +138,9 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         center.addObserver(
             self, selector: #selector(wokeUp), name: NSWorkspace.sessionDidBecomeActiveNotification,
             object: nil)
+        center.addObserver(
+            self, selector: #selector(wokeUp), name: NSWorkspace.screensDidWakeNotification,
+            object: nil)
         if isSmoke {
             menuNeedsUpdate(menu)
             print("菜单冷启动通过 · \(menu.items.count) 项 · 蓝牙与按键监听均关闭")
@@ -170,7 +174,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             autoHide: prefs.autoHideVirtualMic,
             hasBinding: BindingStore().load() != nil,
             manualReveal: manualRevealVirtualMic,
-            armed: armed,
+            armed: armed || pendingRestoreArmedAfterInPlaceRecovery,
             probing: routeProbeUntil > 0,
             exporting: wifiExportActive || link?.isExporting == true || uploadingMinutes,
             closing: closing,
@@ -655,16 +659,19 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func connectPrimary() {
+        isSystemSleeping = false
         clearAutoReconnectState()
         startScan(useSavedDevice: true)
     }
 
     @objc private func rescanAll() {
+        isSystemSleeping = false
         clearAutoReconnectState()
         startScan(useSavedDevice: false)
     }
 
     @objc private func reconnectNow() {
+        isSystemSleeping = false
         guard let ctx = autoReconnect else {
             connectPrimary()
             return
@@ -804,11 +811,13 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if !self.keepLive && self.job == nil { self.hint.hide() }
                 if !self.didInitialReady {
                     self.didInitialReady = true
+                    self.isSystemSleeping = false
                     let reconnectCtx = self.autoReconnect
                     self.clearAutoReconnectState()
                     self.sleepReconnectSnapshot = nil
                     self.pendingOrphan = nil
                     self.recentProblemDrop = nil
+                    self.pendingRestoreArmedAfterInPlaceRecovery = false
                     FieldCheck.report("电量 \(bean.battery)")
                     if let recovered = bean.recoveredOrphanResult {
                         let hudMsg: String
@@ -847,6 +856,25 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     {
                         self.pendingRestoreArmedAfterReconnect = false
                         self.armStandby(interactive: false)
+                    } else {
+                        self.syncVirtualMicVisibility()
+                    }
+                } else if self.pendingRestoreArmedAfterInPlaceRecovery {
+                    self.pendingRestoreArmedAfterInPlaceRecovery = false
+                    if let recovered = bean.recoveredOrphanResult {
+                        switch recovered {
+                        case .cleaned, .alreadyEnded(_, deleted: true):
+                            self.cleanupIssue = nil
+                            self.pendingOrphan = nil
+                            self.recentProblemDrop = nil
+                            if !self.armed {
+                                self.armStandby(interactive: false)
+                            } else {
+                                self.syncVirtualMicVisibility()
+                            }
+                        case .stoppedKept, .alreadyEnded(_, deleted: false):
+                            self.syncVirtualMicVisibility()
+                        }
                     } else {
                         self.syncVirtualMicVisibility()
                     }
@@ -986,10 +1014,16 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             prefs.allowUnverifiedFirmware = true
             prefsStore.save(prefs)
         }
-        guard let id = AudioInventory.ensureVirtualMicReady(), AudioInventory.safe(id) else {
+        guard let id = AudioInventory.ensureVirtualMicReady() else {
+            syncVirtualMicVisibility()
+            if interactive { notice("专用虚拟声卡唤醒较慢，请稍后再点一次「语音输入待命」") }
+            else { display("专用虚拟声卡未能及时启用，未自动待命") }
+            return
+        }
+        guard AudioInventory.safe(id) else {
             syncVirtualMicVisibility()
             if interactive { notice("请保持系统默认输入输出为原设备，仅在语音输入法中选专用声卡") }
-            else { display("声卡设为系统默认或未能启用，未自动待命") }
+            else { display("声卡设为系统默认设备，未自动待命") }
             return
         }
         guard AudioInventory.audience(id, scope: prefs.triggerScope) == .none else {
@@ -1762,9 +1796,13 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - 通道检查
 
     @objc private func probe() {
-        guard link == nil, !armed, AudioInventory.driverInstalled,
-            let target = AudioInventory.ensureVirtualMicReady(), AudioInventory.safe(target)
-        else {
+        guard link == nil, !armed, AudioInventory.driverInstalled else { return }
+        guard let target = AudioInventory.ensureVirtualMicReady() else {
+            syncVirtualMicVisibility()
+            notice("专用虚拟声卡唤醒较慢，请稍后再试")
+            return
+        }
+        guard AudioInventory.safe(target) else {
             syncVirtualMicVisibility()
             notice("请保留原系统输入输出，仅在语音输入法中选择专用声卡")
             return
@@ -2019,10 +2057,16 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
             output = nil
             disArmAfterJob = false
             setTimer(interval: 0.15)
+            let orphanForInPlace = activePendingOrphan(now: now)
+            pendingRestoreArmedAfterInPlaceRecovery = wasArmed && orphanForInPlace != nil
             syncVirtualMicVisibility()
-            link?.orphanToRecover = activePendingOrphan(now: now)
+            link?.orphanToRecover = orphanForInPlace
             link?.refreshLibrary()
-            notice(why, alwaysHud: true)
+            if !pendingRestoreArmedAfterInPlaceRecovery {
+                notice(why, alwaysHud: true)
+            } else {
+                display("正在核对并自动清理残留录音…")
+            }
             return
         }
 
@@ -2150,6 +2194,7 @@ final class BeanMenu: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wifiReconnectWork = nil
         wifiRestoreArmed = false
         pendingRestoreArmedAfterReconnect = false
+        pendingRestoreArmedAfterInPlaceRecovery = false
         if !preserveAutoReconnect {
             clearAutoReconnectState()
         } else {

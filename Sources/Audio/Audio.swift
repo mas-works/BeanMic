@@ -109,13 +109,14 @@ enum AudioInventory {
         return AudioObjectSetPropertyData(box, &a, 0, nil, 4, &value) == noErr
     }
 
-    static func ensureVirtualMicReady(timeout: TimeInterval = 1.5) -> UInt32? {
-        if let id = target { return id }
+    static func ensureVirtualMicReady(timeout: TimeInterval = 4.0) -> UInt32? {
+        if let id = target, ids(id, kAudioDevicePropertyDeviceIsAlive).first == 1 { return id }
         guard setVirtualMicVisible(true) else { return target }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            if let id = target { return id }
-            Thread.sleep(forTimeInterval: 0.025)
+            if let id = target, ids(id, kAudioDevicePropertyDeviceIsAlive).first == 1 { return id }
+            // 不能用 Thread.sleep 死堵主线程，需让 RunLoop 派发 CoreAudio HAL 客户端的设备上线通知。
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.025))
         }
         return target
     }
